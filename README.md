@@ -1,4 +1,4 @@
-<a href="https://veneta.ai"><img src="docs/veneta-logo-site.png" alt="VENETA · https://veneta.ai" height="60" align="right"></a>
+<a href="https://veneta.ai"><img src="docs/veneta-logo-site-v2.png" alt="VENETA · https://veneta.ai" height="80" align="right"></a>
 
 # veneta-qpu-preflight
 

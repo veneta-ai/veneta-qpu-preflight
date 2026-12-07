@@ -44,7 +44,8 @@ Save the properties as the backend gives them:
 
 ```python
 import json
-json.dump(backend.properties().to_dict(), open("properties.json", "w"), default=str)
+with open("properties.json", "w") as f:
+    json.dump(backend.properties().to_dict(), f, default=str)
 ```
 
 Describe the plan (`plan.json`):
@@ -115,7 +116,7 @@ have an error entry on its coupler, so a circuit that was not transpiled for
 the backend fails with "no ... entry".
 
 When the backend has `.properties()`, that is the source; otherwise `.target`
-is read (the error of `measure` is taken as the read-out error). A target
+is read (the error of `measure` is taken as the readout error). A target
 carries no calibration date.
 
 ## What is checked, and the defaults
@@ -130,7 +131,7 @@ command line).
 | Two-qubit gate error per coupler (`cz`, and `rzz` where reported) | `two_qubit_error_fail` | 0.05 (5 %) | FAIL at or above |
 | | `two_qubit_error_fail_by_gate` | none | FAIL limit for one gate name |
 | | `two_qubit_error_warn` | 0.02 (2 %) | WARN at or above |
-| Read-out error per measured qubit | `readout_error_fail` | 0.10 (10 %) | FAIL at or above |
+| Readout error per measured qubit | `readout_error_fail` | 0.10 (10 %) | FAIL at or above |
 | | `readout_error_warn` | 0.05 (5 %) | WARN at or above |
 | Single-qubit gate error per qubit (`sx`, and `rx` where reported) | `single_qubit_error_fail` | 0.01 (1 %) | FAIL at or above |
 | T1, T2 per qubit | `coherence_warn_us` | 30 microseconds | WARN below |
@@ -175,15 +176,15 @@ from veneta_qpu_preflight import build_probe_circuits, read_probe
 # from a transpiled circuit; or couplers=[(0, 1), (1, 2)]; or backend=backend, qubits=[0, 1, 2]
 circuits, description = build_probe_circuits(transpiled_circuit, seed=1)
 
-job = SamplerV2(mode=backend).run(circuits, shots=500)    # you run it; these shots are yours to pay for
+job = SamplerV2(mode=backend).run(circuits, shots=500)    # you submit the job; QPU usage is billed to your account
 result = read_probe(description, job.result())
 print(result.format_text())                                # result.verdict is "PASS" or "FAIL"
 ```
 
 The circuits are on physical qubits and contain only `sx`, `rz`, `measure` and
 the two-qubit gate, so they need no routing. `two_qubit_gate="rzz"` (default)
-needs a backend opened with fractional gates; `two_qubit_gate="cz"` applies
-the same rotation as two CZ gates per coupler. Classical bit `j` holds the
+needs a backend opened with fractional gates; `two_qubit_gate="cz"` decomposes
+each RZZ rotation into two CZ gates and single-qubit rotations. Classical bit `j` holds the
 `j`-th probe qubit in ascending order; in a counts key the rightmost character
 is classical bit 0. `read_probe` accepts a Sampler (V2) result, `BitArray`
 objects, counts dictionaries, or arrays of 0/1. `description.to_dict()` and
@@ -220,8 +221,8 @@ Limits of the probe:
 - A pass at 500 shots says that no judged coupler is a fault. It does not say
   that every coupler works. Couplers listed as "not judged" were not decided;
   more shots or more circuits lower the standard error.
-- The slope mixes everything between preparation and read-out: gate errors
-  and read-out errors are not separated. Independent read-out flips with
+- The slope mixes everything between preparation and readout: gate errors
+  and readout errors are not separated. Independent readout flips with
   probability p on both qubits alone lower a slope by the factor (1 - 2p)^2.
 - The exact computation grows with the number of qubits around a coupler (two
   to the power of the light-cone size). Above the stated limit the module
@@ -252,7 +253,7 @@ Limits of the probe:
 
 Best effort, kept compatible with current Qiskit releases.
 
-## Licence
+## License
 
 Apache License 2.0; see `LICENSE`. Copyright 2026 VENETA Inc.
 

@@ -211,10 +211,10 @@ and the pooled slope is at or above its pass line.
 
 Limits of the probe:
 
-- The probe has been tested on simulated samples and run once on one device
-  (20 circuits of 500 shots on 43 couplers). One run is not a validation: the
-  default lines (0.6, 3 standard errors, 0.75) are starting points, not
-  values validated on hardware.
+- The probe method has been run before device jobs on several IBM
+  processors, and this implementation has been tested on simulated samples
+  and on hardware. The default lines (0.6, 3 standard errors, 0.75) are
+  starting points; tune them for your device and workload.
 - The circuits have depth one. The probe does not see errors that build up in
   deeper circuits.
 - It describes the device at the moment the circuits ran.

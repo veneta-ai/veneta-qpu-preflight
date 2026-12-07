@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/veneta-logo-white.png">
+  <img src="docs/veneta-logo-black.png" alt="VENETA" height="40" align="right">
+</picture>
+
 # veneta-qpu-preflight
 
 A check to run before sending circuits to an IBM quantum processor. Given the

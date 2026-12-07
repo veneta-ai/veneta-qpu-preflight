@@ -1,5 +1,4 @@
-<a href="https://veneta.ai"><img src="docs/veneta-logo-url-black.png#gh-light-mode-only" alt="VENETA · https://veneta.ai" height="54" align="right"></a>
-<a href="https://veneta.ai"><img src="docs/veneta-logo-url-white.png#gh-dark-mode-only" alt="VENETA · https://veneta.ai" height="54" align="right"></a>
+<a href="https://veneta.ai"><img src="docs/veneta-logo-site.png" alt="VENETA · https://veneta.ai" height="60" align="right"></a>
 
 # veneta-qpu-preflight
 

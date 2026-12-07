@@ -1,0 +1,391 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 VENETA Inc.
+"""The pre-flight check: a plan against the calibration a device reports.
+
+For every part of the plan the check lists findings at three levels:
+
+* FAIL: an entry the part needs is missing or not a number, or a reported
+  error is at or above its fail limit;
+* CONTROL: the same, on a coupler the plan declares as kept on purpose with
+  a written reason; it is listed and does not fail the part;
+* WARN: a value at or above its warning level, a short T1 or T2, an
+  unusually long two-qubit gate, or a calibration older than the limit.
+
+A part's verdict is FAIL when it has a FAIL finding, else WARN when it has a
+WARN finding, else PASS.  The plan's verdict is the worst of its parts and of
+the findings about the calibration as a whole.
+
+The check reads reported values only.  It measures nothing, and a PASS is not
+a statement about how a job will run.
+"""
+from __future__ import annotations
+
+import datetime as _dt
+import math
+import statistics
+from dataclasses import dataclass, field
+from typing import Any, Dict, Iterable, List, Optional, Sequence
+
+from .calibration import Calibration, Coupler, parse_time
+from .plan import Part
+from .thresholds import (
+    DEFAULT_GATE_LENGTH_GATE,
+    DEFAULT_SINGLE_QUBIT_GATES,
+    DEFAULT_TWO_QUBIT_GATES,
+    Thresholds,
+)
+
+PASS, WARN, FAIL, CONTROL = "PASS", "WARN", "FAIL", "CONTROL"
+_RANK = {PASS: 0, WARN: 1, FAIL: 2}
+
+
+@dataclass
+class Finding:
+    """One line of the report.
+
+    ``level`` is FAIL, CONTROL or WARN.  Exactly one of ``coupler`` and
+    ``qubit`` is set, or neither when the finding is about the calibration or
+    the part as a whole.  ``control_reason`` repeats the written reason of a
+    declared control coupler.
+    """
+
+    level: str
+    reason: str
+    coupler: Optional[Coupler] = None
+    qubit: Optional[int] = None
+    control_reason: Optional[str] = None
+
+    def subject(self) -> str:
+        if self.coupler is not None:
+            return "coupler (%d, %d)" % self.coupler
+        if self.qubit is not None:
+            return "qubit %d" % self.qubit
+        return "calibration"
+
+    def to_dict(self) -> Dict[str, Any]:
+        out: Dict[str, Any] = {"level": self.level, "reason": self.reason}
+        if self.coupler is not None:
+            out["coupler"] = list(self.coupler)
+        if self.qubit is not None:
+            out["qubit"] = self.qubit
+        if self.control_reason is not None:
+            out["control_reason"] = self.control_reason
+        return out
+
+
+def _verdict(findings: Iterable[Finding]) -> str:
+    levels = {f.level for f in findings}
+    return FAIL if FAIL in levels else WARN if WARN in levels else PASS
+
+
+@dataclass
+class PartResult:
+    """The findings and the verdict of one part."""
+
+    name: str
+    couplers_used: int
+    qubits_used: int
+    measured_qubits: int
+    findings: List[Finding] = field(default_factory=list)
+
+    @property
+    def verdict(self) -> str:
+        return _verdict(self.findings)
+
+    def of_level(self, level: str) -> List[Finding]:
+        return [f for f in self.findings if f.level == level]
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "name": self.name,
+            "verdict": self.verdict,
+            "couplers_used": self.couplers_used,
+            "qubits_used": self.qubits_used,
+            "measured_qubits": self.measured_qubits,
+            "fail": [f.to_dict() for f in self.of_level(FAIL)],
+            "control": [f.to_dict() for f in self.of_level(CONTROL)],
+            "warn": [f.to_dict() for f in self.of_level(WARN)],
+        }
+
+
+@dataclass
+class PlanResult:
+    """The result of a pre-flight check of a whole plan."""
+
+    parts: List[PartResult]
+    calibration_findings: List[Finding]
+    backend_name: Optional[str]
+    calibration_source: str
+    last_update: Optional[_dt.datetime]
+    checked_at: _dt.datetime
+    calibration_age_hours: Optional[float]
+    thresholds: Thresholds
+    gates_checked: Dict[str, List[str]]
+
+    @property
+    def verdict(self) -> str:
+        """PASS, WARN or FAIL for the whole plan."""
+        worst = _verdict(self.calibration_findings)
+        for part in self.parts:
+            if _RANK[part.verdict] > _RANK[worst]:
+                worst = part.verdict
+        return worst
+
+    @property
+    def passed(self) -> bool:
+        """True unless the verdict is FAIL."""
+        return self.verdict != FAIL
+
+    def to_dict(self) -> Dict[str, Any]:
+        """A JSON-serialisable form of the result."""
+        return {
+            "what": "pre-flight check of an execution plan against the reported calibration",
+            "verdict": self.verdict,
+            "backend": self.backend_name,
+            "calibration_source": self.calibration_source,
+            "last_update_date": None if self.last_update is None else self.last_update.isoformat(),
+            "checked_at": self.checked_at.isoformat(),
+            "calibration_age_hours": self.calibration_age_hours,
+            "calibration": [f.to_dict() for f in self.calibration_findings],
+            "thresholds": self.thresholds.to_dict(),
+            "gates_checked": self.gates_checked,
+            "parts": [p.to_dict() for p in self.parts],
+        }
+
+    def format_text(self) -> str:
+        """The report as plain text, one line per finding."""
+        age = "not known" if self.calibration_age_hours is None else "%.1f h" % self.calibration_age_hours
+        lines = [
+            "pre-flight: %s | backend %s | calibration %s (%s) | age %s"
+            % (
+                self.verdict,
+                self.backend_name or "not named",
+                "not dated" if self.last_update is None else self.last_update.isoformat(),
+                self.calibration_source,
+                age,
+            )
+        ]
+        for f in self.calibration_findings:
+            lines.append("  %s: %s" % (f.level, f.reason))
+        for part in self.parts:
+            lines.append(
+                "  [%s] %s | couplers %d | qubits %d | measured %d"
+                % (part.verdict, part.name, part.couplers_used, part.qubits_used, part.measured_qubits)
+            )
+            for level in (FAIL, CONTROL, WARN):
+                for f in part.of_level(level):
+                    tail = "" if f.control_reason is None else " | declared reason: %s" % f.control_reason
+                    lines.append("      %s: %s: %s%s" % (level, f.subject(), f.reason, tail))
+        return "\n".join(lines)
+
+
+def _entry_problem(value: Optional[float], limit: float, label: str) -> Optional[str]:
+    """Why a required entry fails, or ``None`` when it does not."""
+    if value is None:
+        return "no %s entry" % label
+    if math.isnan(value) or math.isinf(value):
+        return "%s is not a number" % label
+    if value >= limit:
+        return "%s %.4g (fail limit %g)" % (label, value, limit)
+    return None
+
+
+def _check_part(
+    cal: Calibration,
+    part: Part,
+    th: Thresholds,
+    two_qubit_gates: Sequence[str],
+    single_qubit_gates: Sequence[str],
+    required_gates: Sequence[str],
+    gate_length_gate: str,
+) -> PartResult:
+    findings: List[Finding] = []
+    qubits = set(part.qubits) | set(part.measured_qubits)
+    for key in part.couplers:
+        qubits.update(key)
+
+    # -- couplers ---------------------------------------------------------
+    reported_2q = [g for g in two_qubit_gates if cal.two_qubit_error.get(g)]
+    required_2q = [g for g in required_gates if g in two_qubit_gates]
+    lengths = cal.two_qubit_length_ns.get(gate_length_gate, {})
+    used_lengths = [lengths[k] for k in part.couplers if k in lengths]
+    median = statistics.median(used_lengths) if used_lengths else None
+    unchecked = 0
+    for key in sorted(part.couplers):
+        gates: List[str] = []
+        for g in list(sorted(part.coupler_gates.get(key, ()))) + required_2q + reported_2q:
+            if g not in gates:
+                gates.append(g)
+        if not gates:
+            unchecked += 1
+            continue
+        control_reason = part.control_couplers.get(key)
+        problems = []
+        for g in gates:
+            value = cal.two_qubit_error.get(g, {}).get(key)
+            problem = _entry_problem(value, th.two_qubit_fail_for(g), "%s gate_error" % g)
+            if problem:
+                problems.append(problem)
+        level = CONTROL if control_reason is not None else FAIL
+        for problem in problems:
+            findings.append(Finding(level, problem, coupler=key, control_reason=control_reason))
+        long_gate = (
+            median is not None
+            and median > 0
+            and key in lengths
+            and lengths[key] > th.gate_length_ratio_warn * median
+        )
+        if not problems:
+            for g in gates:
+                value = cal.two_qubit_error[g][key]
+                if value >= th.two_qubit_error_warn:
+                    findings.append(
+                        Finding(WARN, "%s gate_error %.4g (warning level %g)" % (g, value, th.two_qubit_error_warn), coupler=key)
+                    )
+        if long_gate and (not problems or control_reason is not None):
+            findings.append(
+                Finding(
+                    WARN,
+                    "%s gate length %.0f ns (median of this part %.0f ns)" % (gate_length_gate, lengths[key], median),
+                    coupler=key,
+                )
+            )
+    if unchecked:
+        findings.append(
+            Finding(
+                FAIL,
+                "no error entry of any checked two-qubit gate (%s) is reported; %d coupler(s) could not be checked"
+                % (", ".join(two_qubit_gates) or "none named", unchecked),
+            )
+        )
+
+    # -- qubits -----------------------------------------------------------
+    reported_1q = [g for g in single_qubit_gates if cal.single_qubit_error.get(g)]
+    gates_1q: List[str] = []
+    for g in [g for g in required_gates if g in single_qubit_gates] + reported_1q:
+        if g not in gates_1q:
+            gates_1q.append(g)
+    if qubits and not gates_1q:
+        findings.append(
+            Finding(
+                FAIL,
+                "no error entry of any checked single-qubit gate (%s) is reported; %d qubit(s) could not be checked"
+                % (", ".join(single_qubit_gates) or "none named", len(qubits)),
+            )
+        )
+    for q in sorted(qubits):
+        if q in part.measured_qubits:
+            value = cal.readout_error.get(q)
+            problem = _entry_problem(value, th.readout_error_fail, "readout error")
+            if problem:
+                findings.append(Finding(FAIL, problem, qubit=q))
+            elif value >= th.readout_error_warn:
+                findings.append(
+                    Finding(WARN, "readout error %.4g (warning level %g)" % (value, th.readout_error_warn), qubit=q)
+                )
+        for g in gates_1q:
+            problem = _entry_problem(
+                cal.single_qubit_error.get(g, {}).get(q), th.single_qubit_error_fail, "%s gate_error" % g
+            )
+            if problem:
+                findings.append(Finding(FAIL, problem, qubit=q))
+        for label, table in (("T1", cal.t1_us), ("T2", cal.t2_us)):
+            if q in table and table[q] < th.coherence_warn_us:
+                findings.append(
+                    Finding(WARN, "%s %.0f us (warning level %g us)" % (label, table[q], th.coherence_warn_us), qubit=q)
+                )
+    return PartResult(
+        name=part.name,
+        couplers_used=len(part.couplers),
+        qubits_used=len(qubits),
+        measured_qubits=len(part.measured_qubits),
+        findings=findings,
+    )
+
+
+def check_plan(
+    calibration: Calibration,
+    parts: Sequence[Part],
+    *,
+    thresholds: Optional[Thresholds] = None,
+    two_qubit_gates: Sequence[str] = DEFAULT_TWO_QUBIT_GATES,
+    single_qubit_gates: Sequence[str] = DEFAULT_SINGLE_QUBIT_GATES,
+    required_gates: Sequence[str] = (),
+    gate_length_gate: str = DEFAULT_GATE_LENGTH_GATE,
+    now: Any = None,
+) -> PlanResult:
+    """Check every part of a plan against a calibration.
+
+    Args:
+        calibration: what the device reports (:class:`Calibration`).
+        parts: the parts of the plan (:class:`Part`).
+        thresholds: the limits; :class:`Thresholds` with our defaults when
+            omitted (two-qubit error fail 0.05 / warn 0.02, read-out error
+            fail 0.10 / warn 0.05, single-qubit error fail 0.01, T1 or T2
+            warn below 30 us, gate length warn above 2 x median, calibration
+            age 36 h).
+        two_qubit_gates: gate names checked on every coupler used.  A gate of
+            this list is checked where the calibration reports it at all (so
+            ``rzz`` is checked on devices that report fractional gates); once
+            a gate is reported anywhere, a used coupler without an entry of it
+            is a FAIL.  Default ``("cz", "rzz")``.
+        single_qubit_gates: the same for qubits.  Default ``("sx", "rx")``.
+        required_gates: gate names (of either list) that must have an entry
+            even when the calibration reports them nowhere, for example
+            ``("rzz", "rx")`` for a job that uses fractional gates.
+        gate_length_gate: the two-qubit gate whose length is compared with
+            the median over the part's couplers.  Default ``"cz"``.
+        now: the moment the age of the calibration is measured at (datetime
+            or ISO 8601 string; naive values are read as UTC).  The current
+            time when omitted.
+
+    Returns:
+        A :class:`PlanResult`; ``.verdict`` is PASS, WARN or FAIL.
+
+    A missing entry is a FAIL, never a zero.  If the calibration reports none
+    of the listed gates, the couplers or qubits cannot be checked and that is
+    a FAIL as well.
+    """
+    th = thresholds or Thresholds()
+    unknown = [g for g in required_gates if g not in two_qubit_gates and g not in single_qubit_gates]
+    if unknown:
+        raise ValueError(
+            "required_gates names %s, which is in neither two_qubit_gates nor single_qubit_gates" % ", ".join(unknown)
+        )
+    checked_at = parse_time(now) if now is not None else _dt.datetime.now(_dt.timezone.utc)
+    if checked_at is None:
+        raise ValueError("'now' is not a datetime or an ISO 8601 string: %r" % (now,))
+    results = [
+        _check_part(calibration, part, th, tuple(two_qubit_gates), tuple(single_qubit_gates), tuple(required_gates), gate_length_gate)
+        for part in parts
+    ]
+    cal_findings: List[Finding] = []
+    age: Optional[float] = None
+    if calibration.last_update is not None:
+        age = (checked_at - calibration.last_update).total_seconds() / 3600.0
+    if th.max_calibration_age_hours is not None:
+        if age is None:
+            cal_findings.append(Finding(WARN, "the calibration carries no date; its age was not checked"))
+        elif age > th.max_calibration_age_hours:
+            cal_findings.append(
+                Finding(
+                    FAIL if th.stale_is_failure else WARN,
+                    "the calibration is %.1f h old (limit %g h)" % (age, th.max_calibration_age_hours),
+                )
+            )
+    return PlanResult(
+        parts=results,
+        calibration_findings=cal_findings,
+        backend_name=calibration.backend_name,
+        calibration_source=calibration.source,
+        last_update=calibration.last_update,
+        checked_at=checked_at,
+        calibration_age_hours=age,
+        thresholds=th,
+        gates_checked={
+            "two_qubit": list(two_qubit_gates),
+            "single_qubit": list(single_qubit_gates),
+            "required": list(required_gates),
+            "gate_length": [gate_length_gate],
+        },
+    )

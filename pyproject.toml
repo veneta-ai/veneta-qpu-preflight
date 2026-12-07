@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 VENETA Inc.
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veneta-qpu-preflight"
+version = "0.1.0"
+description = "Pre-flight checks before a QPU job: the plan against the reported calibration, and a depth-one live probe of the couplers."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "VENETA Inc." }]
+keywords = ["qiskit", "quantum computing", "calibration", "pre-flight"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+# Minimum versions. The package reads circuits and backends through the public
+# Qiskit SDK 2.x interfaces (QuantumCircuit.data, QuantumCircuit.find_bit,
+# Target, InstructionProperties).
+dependencies = ["qiskit>=2.0", "numpy"]
+
+[project.optional-dependencies]
+# Only needed to obtain a backend object from IBM Quantum; this package itself
+# never opens a connection.
+ibm = ["qiskit-ibm-runtime>=0.37"]
+test = ["pytest>=7"]
+
+[project.scripts]
+veneta-qpu-preflight = "veneta_qpu_preflight.cli:main"
+
+
+[project.urls]
+Repository = "https://github.com/veneta-ai/veneta-qpu-preflight"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

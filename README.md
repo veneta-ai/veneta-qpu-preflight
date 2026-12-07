@@ -1,11 +1,9 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/veneta-logo-white.png">
-  <img src="docs/veneta-logo-black.png" alt="VENETA" height="28" align="right">
-</picture>
+<a href="https://veneta.ai"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/veneta-logo-url-white.png">
+  <img src="docs/veneta-logo-url-black.png" alt="VENETA · veneta.ai" height="44" align="right">
+</picture></a>
 
 # veneta-qpu-preflight
-
-<p align="right"><sub><a href="https://veneta.ai">veneta.ai</a></sub></p>
 
 A check to run before sending circuits to an IBM quantum processor. Given the
 calibration the processor reports and the qubits and couplers a job will use,

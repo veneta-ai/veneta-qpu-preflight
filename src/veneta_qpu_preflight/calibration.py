@@ -159,7 +159,7 @@ class Calibration:
     def from_target(cls, target: Any, backend_name: Optional[str] = None) -> "Calibration":
         """Read a ``qiskit.transpiler.Target``.
 
-        The error of the ``measure`` instruction is taken as the read-out
+        The error of the ``measure`` instruction is taken as the readout
         error.  A target carries no calibration date, so the age of the
         calibration cannot be checked from this source.
         """

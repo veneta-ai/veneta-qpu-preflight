@@ -10,7 +10,7 @@ Initial version.
   backend object (`.properties()` or `.target`); the qubits and couplers are
   read from the circuits.
 - Checks: two-qubit gate error per coupler (`cz`, and `rzz` where reported),
-  read-out error, single-qubit gate error (`sx`, and `rx` where reported),
+  readout error, single-qubit gate error (`sx`, and `rx` where reported),
   T1 and T2, `cz` gate length against the median, age of the calibration.
 - A missing entry is a FAIL. A declared control coupler with a written reason
   is reported as CONTROL.

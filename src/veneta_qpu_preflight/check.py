@@ -320,7 +320,7 @@ def check_plan(
         calibration: what the device reports (:class:`Calibration`).
         parts: the parts of the plan (:class:`Part`).
         thresholds: the limits; :class:`Thresholds` with our defaults when
-            omitted (two-qubit error fail 0.05 / warn 0.02, read-out error
+            omitted (two-qubit error fail 0.05 / warn 0.02, readout error
             fail 0.10 / warn 0.05, single-qubit error fail 0.01, T1 or T2
             warn below 30 us, gate length warn above 2 x median, calibration
             age 36 h).

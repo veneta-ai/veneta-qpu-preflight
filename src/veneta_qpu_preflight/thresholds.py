@@ -26,7 +26,7 @@ class Thresholds:
         two_qubit_error_fail_by_gate: optional fail limit per gate name, for
             example ``{"rzz": 0.08}``; a gate not named here uses
             ``two_qubit_error_fail``.
-        readout_error_fail: a reported read-out error at or above this value
+        readout_error_fail: a reported readout error at or above this value
             is a FAIL (default 0.10).
         readout_error_warn: at or above this value it is a WARN (default 0.05).
         single_qubit_error_fail: a reported single-qubit gate error at or

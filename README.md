@@ -5,6 +5,8 @@
 
 # veneta-qpu-preflight
 
+<p align="right"><sub><a href="https://veneta.ai">veneta.ai</a></sub></p>
+
 A check to run before sending circuits to an IBM quantum processor. Given the
 calibration the processor reports and the qubits and couplers a job will use,
 it says PASS, WARN or FAIL for each part of the job and for the whole plan,

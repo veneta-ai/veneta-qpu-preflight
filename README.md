@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/veneta-logo-white.png">
-  <img src="docs/veneta-logo-black.png" alt="VENETA" height="40" align="right">
+  <img src="docs/veneta-logo-black.png" alt="VENETA" height="28" align="right">
 </picture>
 
 # veneta-qpu-preflight

@@ -66,9 +66,9 @@ HARD_MAX_CONE_QUBITS = 20
 
 TWO_QUBIT_GATES = ("rzz", "cz")
 
-#: Hours after which a probe reading no longer gives PASS.  A processor
-#: recalibrates several times a day; a reading older than this describes a
-#: device that may have changed since.
+#: Hours after which a probe reading no longer gives PASS.  Processors are
+#: recalibrated regularly; a reading older than this describes a device that
+#: may have changed since.
 DEFAULT_PROBE_MAX_AGE_HOURS = 12.0
 
 

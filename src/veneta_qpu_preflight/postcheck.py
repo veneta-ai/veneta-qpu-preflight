@@ -2,9 +2,9 @@
 # Copyright 2026 VENETA Inc.
 """Execution-time post-check: was the job run under the calibration checked?
 
-A job can wait in the queue for hours or days, and processors recalibrate
-several times a day.  The pre-flight check at submission then describes a
-calibration that may not be the one in force when the job executed.
+A job can wait in the queue for hours or days, and processors are
+recalibrated regularly, so the calibration checked at submission may not be
+the one in force when the job executed.
 
 :func:`post_check` takes two properties dictionaries as the backend gives
 them, the one read at submission and the one in force at execution (for

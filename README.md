@@ -251,8 +251,8 @@ Limits of the probe:
 ## When the queue is long
 
 On a busy processor a job can wait in the queue for hours or days.
-Processors recalibrate several times a day, so the calibration checked at
-submission may not be the calibration in force when the job executes. A
+Processors are recalibrated regularly, so the calibration checked at
+submission may not be the one in force when the job executes. A
 separate probe job has the same problem: it can run hours away from the main
 job, under a different calibration. The checks above look at the moment of
 submission only. Four tools cover the time between submission and execution.

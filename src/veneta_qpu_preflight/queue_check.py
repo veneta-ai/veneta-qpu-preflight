@@ -3,8 +3,8 @@
 """Queue warning: will the job run under the calibration checked now?
 
 On a busy processor a job can wait in the queue for hours or days, and
-processors recalibrate several times a day.  The check at submission then
-describes a calibration that may no longer be in force when the job runs.
+processors are recalibrated regularly, so the calibration checked at
+submission may no longer be in force when the job runs.
 
 This module does not model the queue.  It takes the number of pending jobs
 the user reads from the backend (``backend.status().pending_jobs``) and,

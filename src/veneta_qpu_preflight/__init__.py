@@ -8,13 +8,33 @@ reasons.  It reads reported values; it does not measure anything.
 
 A second module, :mod:`veneta_qpu_preflight.probe`, builds depth-one probe
 circuits for the user to run and reads their samples.
+
+For long queues: :mod:`veneta_qpu_preflight.embedded` puts the probe inside
+the user's own job, :mod:`veneta_qpu_preflight.postcheck` compares the
+calibration at submission with the one in force at execution, and
+:mod:`veneta_qpu_preflight.queue_check` warns when the wait is likely to
+outlast the calibration.
 """
 from .api import check_properties
 from .calibration import Calibration
 from .check import CONTROL, FAIL, PASS, WARN, Finding, PartResult, PlanResult, check_plan
 from .circuits import check_circuits, part_from_circuit, parts_from_circuits
+from .embedded import EmbeddedJob, EmbeddedResult, embed_probe, read_embedded
 from .plan import Part, parts_from_plan
+from .postcheck import (
+    CHANGED_FAIL,
+    CHANGED_STILL_PASS,
+    CHANGED_WARN,
+    UNCHANGED,
+    Change,
+    ExecutionWindow,
+    PostCheckResult,
+    execution_window,
+    post_check,
+    window_from_spans,
+)
 from .probe import (
+    DEFAULT_PROBE_MAX_AGE_HOURS,
     ProbeDescription,
     ProbeResult,
     ProbeRow,
@@ -26,6 +46,7 @@ from .probe import (
     measured_correlators,
     read_probe,
 )
+from .queue_check import QueueCheck, queue_warning
 from .thresholds import (
     DEFAULT_GATE_LENGTH_GATE,
     DEFAULT_SINGLE_QUBIT_GATES,
@@ -36,34 +57,51 @@ from .thresholds import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "CHANGED_FAIL",
+    "CHANGED_STILL_PASS",
+    "CHANGED_WARN",
     "CONTROL",
-    "FAIL",
-    "PASS",
-    "WARN",
     "Calibration",
+    "Change",
     "DEFAULT_GATE_LENGTH_GATE",
+    "DEFAULT_PROBE_MAX_AGE_HOURS",
     "DEFAULT_SINGLE_QUBIT_GATES",
     "DEFAULT_TWO_QUBIT_GATES",
+    "EmbeddedJob",
+    "EmbeddedResult",
+    "ExecutionWindow",
+    "FAIL",
     "Finding",
+    "PASS",
     "Part",
     "PartResult",
     "PlanResult",
+    "PostCheckResult",
     "ProbeDescription",
     "ProbeResult",
     "ProbeRow",
     "ProbeThresholds",
+    "QueueCheck",
     "Thresholds",
+    "UNCHANGED",
+    "WARN",
     "build_probe_circuits",
     "check_circuits",
     "check_plan",
     "check_properties",
     "couplers_from_backend",
     "couplers_from_circuit",
+    "embed_probe",
     "exact_correlators",
+    "execution_window",
     "measured_correlators",
     "part_from_circuit",
     "parts_from_circuits",
     "parts_from_plan",
+    "post_check",
+    "queue_warning",
+    "read_embedded",
     "read_probe",
+    "window_from_spans",
     "__version__",
 ]

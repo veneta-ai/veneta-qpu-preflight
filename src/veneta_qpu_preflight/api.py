@@ -35,6 +35,8 @@ def check_properties(
     required_gates: Sequence[str] = (),
     gate_length_gate: str = DEFAULT_GATE_LENGTH_GATE,
     now: Any = None,
+    pending_jobs: Optional[int] = None,
+    seconds_per_job: Optional[float] = None,
 ) -> PlanResult:
     """Check a plan against a properties dictionary.
 
@@ -50,7 +52,7 @@ def check_properties(
                         {"coupler": [1, 2], "reason": "kept as a reference"}]}}}
 
         thresholds, two_qubit_gates, single_qubit_gates, required_gates,
-        gate_length_gate, now: as in :func:`veneta_qpu_preflight.check_plan`.
+        gate_length_gate, now, pending_jobs, seconds_per_job: as in :func:`veneta_qpu_preflight.check_plan`.
             The defaults are our own working values.
 
     Returns:
@@ -67,4 +69,6 @@ def check_properties(
         required_gates=required_gates,
         gate_length_gate=gate_length_gate,
         now=now,
+        pending_jobs=pending_jobs,
+        seconds_per_job=seconds_per_job,
     )

@@ -40,6 +40,13 @@ class Thresholds:
             (default 36).  ``None`` switches the age check off.
         stale_is_failure: when true, a calibration older than the limit is a
             FAIL instead of a WARN (default false).
+        queue_wait_warn_hours: used only when the number of pending jobs is
+            given.  When the expected wait in the queue is longer than this,
+            the plan gets a WARN: the calibration checked now may not be the
+            one in force when the job runs (default 12).
+        queue_pending_jobs_warn: used only when the number of pending jobs is
+            given and no time per job is: at or above this many pending jobs
+            the plan gets a WARN (default 100).
     """
 
     two_qubit_error_fail: float = 0.05
@@ -52,6 +59,8 @@ class Thresholds:
     gate_length_ratio_warn: float = 2.0
     max_calibration_age_hours: Optional[float] = 36.0
     stale_is_failure: bool = False
+    queue_wait_warn_hours: float = 12.0
+    queue_pending_jobs_warn: int = 100
 
     def two_qubit_fail_for(self, gate: str) -> float:
         """The fail limit that applies to ``gate``."""

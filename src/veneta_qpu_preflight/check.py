@@ -28,6 +28,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence
 
 from .calibration import Calibration, Coupler, parse_time
 from .plan import Part
+from .queue_check import QueueCheck, queue_warning
 from .thresholds import (
     DEFAULT_GATE_LENGTH_GATE,
     DEFAULT_SINGLE_QUBIT_GATES,
@@ -121,6 +122,7 @@ class PlanResult:
     calibration_age_hours: Optional[float]
     thresholds: Thresholds
     gates_checked: Dict[str, List[str]]
+    queue: Optional[QueueCheck] = None
 
     @property
     def verdict(self) -> str:
@@ -150,6 +152,7 @@ class PlanResult:
             "thresholds": self.thresholds.to_dict(),
             "gates_checked": self.gates_checked,
             "parts": [p.to_dict() for p in self.parts],
+            **({} if self.queue is None else {"queue": self.queue.to_dict()}),
         }
 
     def format_text(self) -> str:
@@ -167,6 +170,8 @@ class PlanResult:
         ]
         for f in self.calibration_findings:
             lines.append("  %s: %s" % (f.level, f.reason))
+        if self.queue is not None and self.queue.verdict == PASS:
+            lines.append("  queue: %s" % self.queue.reason)
         for part in self.parts:
             lines.append(
                 "  [%s] %s | couplers %d | qubits %d | measured %d"
@@ -313,6 +318,8 @@ def check_plan(
     required_gates: Sequence[str] = (),
     gate_length_gate: str = DEFAULT_GATE_LENGTH_GATE,
     now: Any = None,
+    pending_jobs: Optional[int] = None,
+    seconds_per_job: Optional[float] = None,
 ) -> PlanResult:
     """Check every part of a plan against a calibration.
 
@@ -338,6 +345,14 @@ def check_plan(
         now: the moment the age of the calibration is measured at (datetime
             or ISO 8601 string; naive values are read as UTC).  The current
             time when omitted.
+        pending_jobs: optional; the number of jobs ahead in the queue, as
+            read from ``backend.status().pending_jobs``.  When given, the
+            queue warning of :func:`veneta_qpu_preflight.queue_warning` is
+            added to the plan (``thresholds.queue_wait_warn_hours``,
+            ``thresholds.queue_pending_jobs_warn``).
+        seconds_per_job: optional; your own estimate of the seconds one
+            pending job takes.  Without it the warning is based on the count
+            alone.
 
     Returns:
         A :class:`PlanResult`; ``.verdict`` is PASS, WARN or FAIL.
@@ -373,6 +388,18 @@ def check_plan(
                     "the calibration is %.1f h old (limit %g h)" % (age, th.max_calibration_age_hours),
                 )
             )
+    queue: Optional[QueueCheck] = None
+    if pending_jobs is not None:
+        queue = queue_warning(
+            pending_jobs,
+            seconds_per_job,
+            wait_warn_hours=th.queue_wait_warn_hours,
+            pending_jobs_warn=th.queue_pending_jobs_warn,
+        )
+        if queue.verdict == WARN:
+            cal_findings.append(Finding(WARN, "queue: " + queue.reason))
+    elif seconds_per_job is not None:
+        raise ValueError("seconds_per_job is used only together with pending_jobs")
     return PlanResult(
         parts=results,
         calibration_findings=cal_findings,
@@ -388,4 +415,5 @@ def check_plan(
             "required": list(required_gates),
             "gate_length": [gate_length_gate],
         },
+        queue=queue,
     )

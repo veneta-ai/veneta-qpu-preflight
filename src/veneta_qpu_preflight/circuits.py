@@ -92,6 +92,8 @@ def check_circuits(
     gate_length_gate: str = DEFAULT_GATE_LENGTH_GATE,
     source: str = "auto",
     now: Any = None,
+    pending_jobs: Optional[int] = None,
+    seconds_per_job: Optional[float] = None,
 ) -> PlanResult:
     """Check transpiled circuits against the calibration their backend reports.
 
@@ -105,7 +107,7 @@ def check_circuits(
             or a list of ``{"coupler": [a, b], "reason": "..."}``; applied to
             every circuit.
         thresholds, two_qubit_gates, single_qubit_gates, required_gates,
-        gate_length_gate, now: as in :func:`veneta_qpu_preflight.check_plan`.
+        gate_length_gate, now, pending_jobs, seconds_per_job: as in :func:`veneta_qpu_preflight.check_plan`.
             The defaults are our own working values.
         source: ``"auto"``, ``"properties"`` or ``"target"``.
 
@@ -128,4 +130,6 @@ def check_circuits(
         required_gates=required_gates,
         gate_length_gate=gate_length_gate,
         now=now,
+        pending_jobs=pending_jobs,
+        seconds_per_job=seconds_per_job,
     )

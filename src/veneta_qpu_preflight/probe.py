@@ -30,15 +30,16 @@ All verdict lines are our defaults; change them as needed.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-from .calibration import Coupler, coupler_key
+from .calibration import Coupler, coupler_key, parse_time
 
-PASS, FAIL = "PASS", "FAIL"
+PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 OK, FAULT, NOT_JUDGED = "ok", "fault", "not judged"
 
 #: RZZ angles are drawn uniformly from this interval (radians).  It lies
@@ -65,6 +66,11 @@ HARD_MAX_CONE_QUBITS = 20
 
 TWO_QUBIT_GATES = ("rzz", "cz")
 
+#: Hours after which a probe reading no longer gives PASS.  A processor
+#: recalibrates several times a day; a reading older than this describes a
+#: device that may have changed since.
+DEFAULT_PROBE_MAX_AGE_HOURS = 12.0
+
 
 @dataclass(frozen=True)
 class ProbeThresholds:
@@ -78,14 +84,19 @@ class ProbeThresholds:
             standard error is above this is "not judged" (default 0.1).
         pooled_slope_pass: the probe passes only when the slope pooled over
             all couplers is at least this (default 0.75).
+        max_age_hours: a reading older than this cannot give PASS; it is a
+            WARN with the reason "probe older than ..." (default 12).  The
+            age is checked when the reading carries the time the probe ran.
+            ``None`` switches the age check off.
     """
 
     fault_slope: float = 0.6
     fault_sigmas: float = 3.0
     not_judged_standard_error: float = 0.1
     pooled_slope_pass: float = 0.75
+    max_age_hours: Optional[float] = DEFAULT_PROBE_MAX_AGE_HOURS
 
-    def to_dict(self) -> Dict[str, float]:
+    def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
 
@@ -527,6 +538,8 @@ class ProbeResult:
     shots_min: int
     shots_max: int
     thresholds: ProbeThresholds = field(default_factory=ProbeThresholds)
+    measured_at: Optional[_dt.datetime] = None
+    checked_at: Optional[_dt.datetime] = None
 
     def of_status(self, status: str) -> List[ProbeRow]:
         return [r for r in self.rows if r.status == status]
@@ -540,13 +553,55 @@ class ProbeResult:
         return self.of_status(NOT_JUDGED)
 
     @property
+    def age_hours(self) -> Optional[float]:
+        """Hours between the probe run and the check; ``None`` when not known."""
+        if self.measured_at is None or self.checked_at is None:
+            return None
+        return (self.checked_at - self.measured_at).total_seconds() / 3600.0
+
+    @property
+    def expired(self) -> bool:
+        """True when the reading is older than ``thresholds.max_age_hours``."""
+        age, limit = self.age_hours, self.thresholds.max_age_hours
+        return age is not None and limit is not None and age > limit
+
+    @property
+    def response_passed(self) -> bool:
+        """No coupler is a fault and the pooled slope reaches its line."""
+        return not self.faults and self.pooled_slope >= self.thresholds.pooled_slope_pass
+
+    @property
     def verdict(self) -> str:
-        """PASS when no coupler is a fault and the pooled slope reaches its line."""
-        return PASS if not self.faults and self.pooled_slope >= self.thresholds.pooled_slope_pass else FAIL
+        """FAIL when a coupler is a fault or the pooled slope is below its
+        line; otherwise WARN when the reading is older than its maximum age;
+        otherwise PASS."""
+        if not self.response_passed:
+            return FAIL
+        return WARN if self.expired else PASS
+
+    @property
+    def reasons(self) -> List[str]:
+        """Why the verdict is not PASS (empty for a PASS)."""
+        out = []
+        if self.faults:
+            out.append("%d coupler(s) are a fault" % len(self.faults))
+        if self.pooled_slope < self.thresholds.pooled_slope_pass:
+            out.append("pooled slope %.3f is below its pass line %g" % (self.pooled_slope, self.thresholds.pooled_slope_pass))
+        if self.expired:
+            out.append("probe older than %g h (%.1f h)" % (self.thresholds.max_age_hours, self.age_hours))
+        return out
 
     @property
     def passed(self) -> bool:
+        """True only for PASS; an expired reading is not a pass."""
         return self.verdict == PASS
+
+    def at(self, now: Any = None) -> "ProbeResult":
+        """The same reading, with its age taken at ``now`` (default: the current time)."""
+        checked = _dt.datetime.now(_dt.timezone.utc) if now is None else parse_time(now)
+        if checked is None:
+            raise ValueError("'now' is not a datetime or an ISO 8601 string: %r" % (now,))
+        return replace(self, checked_at=checked)
 
     def to_dict(self) -> Dict[str, Any]:
         """A JSON-serialisable form of the reading."""
@@ -561,6 +616,10 @@ class ProbeResult:
             "faults": [r.to_dict() for r in self.faults],
             "not_judged": [r.to_dict() for r in self.not_judged],
             "thresholds": self.thresholds.to_dict(),
+            "measured_at": None if self.measured_at is None else self.measured_at.isoformat(),
+            "checked_at": None if self.checked_at is None else self.checked_at.isoformat(),
+            "age_hours": self.age_hours,
+            "reasons": self.reasons,
             "couplers": [r.to_dict() for r in self.rows],
         }
 
@@ -582,6 +641,12 @@ class ProbeResult:
                 shots,
             )
         ]
+        if self.measured_at is not None:
+            age = "not checked" if self.age_hours is None else "%.1f h" % self.age_hours
+            limit = "off" if self.thresholds.max_age_hours is None else "%g h" % self.thresholds.max_age_hours
+            lines.append("      ran at %s | age %s (limit %s)" % (self.measured_at.isoformat(), age, limit))
+        if self.expired:
+            lines.append("      WARN: probe older than %g h" % self.thresholds.max_age_hours)
         for label, rows in (("FAULT", self.faults), ("NOT JUDGED", self.not_judged)):
             for r in rows:
                 if r.slope is None:
@@ -600,6 +665,8 @@ def read_probe(
     *,
     thresholds: Optional[ProbeThresholds] = None,
     max_cone_qubits: int = DEFAULT_MAX_CONE_QUBITS,
+    measured_at: Any = None,
+    now: Any = None,
 ) -> ProbeResult:
     """Read the samples of a probe.
 
@@ -613,6 +680,12 @@ def read_probe(
             errors, "not judged" above a standard error of 0.1, pooled pass
             line 0.75.
         max_cone_qubits: as in :func:`exact_correlators`.
+        measured_at: optional; when the probe circuits ran (datetime or ISO
+            8601 string; naive values are UTC), for example the start of the
+            job's execution span.  With it, a reading older than
+            ``thresholds.max_age_hours`` (default 12 h) is a WARN, never a
+            PASS.  Without it the age is not checked.
+        now: the moment the age is taken at; the current time when omitted.
 
     Per coupler, with m the measured and x the exact correlator of each
     circuit and S its number of shots::
@@ -625,13 +698,22 @@ def read_probe(
     standard error is above the limit; otherwise "ok".  The pooled slope is
     the same fit over all couplers together; its standard error treats the
     correlators as independent.  The verdict is PASS when no coupler is a
-    fault and the pooled slope is at or above its pass line.  Couplers that
-    are not judged do not fail the probe and are listed.
+    fault and the pooled slope is at or above its pass line, and the reading
+    is not older than its maximum age (an older one is a WARN).  Couplers
+    that are not judged do not fail the probe and are listed.
 
     Returns:
         A :class:`ProbeResult`.
     """
     th = thresholds or ProbeThresholds()
+    ran_at = parse_time(measured_at)
+    if measured_at is not None and ran_at is None:
+        raise ValueError("'measured_at' is not a datetime or an ISO 8601 string: %r" % (measured_at,))
+    checked_at = None
+    if ran_at is not None:
+        checked_at = _dt.datetime.now(_dt.timezone.utc) if now is None else parse_time(now)
+        if checked_at is None:
+            raise ValueError("'now' is not a datetime or an ISO 8601 string: %r" % (now,))
     exact = exact_correlators(description, max_cone_qubits=max_cone_qubits)
     measured, shots = measured_correlators(description, results)
     variance = exact**2 * (1.0 - measured**2) / shots[:, None]
@@ -661,4 +743,6 @@ def read_probe(
         shots_min=int(round(shots.min())),
         shots_max=int(round(shots.max())),
         thresholds=th,
+        measured_at=ran_at,
+        checked_at=checked_at,
     )

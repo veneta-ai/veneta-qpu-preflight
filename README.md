@@ -11,7 +11,9 @@ and gives the reason for every finding.
 
 The check reads reported values only. A second, optional part is a live probe:
 a small set of depth-one circuits that you run with your own Sampler, and a
-reader for the samples (see "Live probe"). The package itself submits nothing.
+reader for the samples (see "Live probe"). For jobs that wait in a long queue
+there are four more tools (see "When the queue is long"). The package itself
+submits nothing.
 
 ## Three things that are easy to miss
 
@@ -182,8 +184,11 @@ circuits, description = build_probe_circuits(transpiled_circuit, seed=1)
 
 job = SamplerV2(mode=backend).run(circuits, shots=500)    # you submit the job; QPU usage is billed to your account
 result = read_probe(description, job.result())
-print(result.format_text())                                # result.verdict is "PASS" or "FAIL"
+print(result.format_text())                                # result.verdict is "PASS", "WARN" or "FAIL"
 ```
+
+With `measured_at=` the time the probe ran, the age of the reading is
+checked as well (see "When the queue is long").
 
 The circuits are on physical qubits and contain only `sx`, `rz`, `measure` and
 the two-qubit gate, so they need no routing. `two_qubit_gate="rzz"` (default)
@@ -208,10 +213,13 @@ whatever the number of couplers.
 | Not judged | `not_judged_standard_error` | standard error above 0.1 (and not a fault) |
 | Pass line of the slope pooled over all couplers | `pooled_slope_pass` | 0.75 |
 | Largest light cone computed | `max_cone_qubits` | 12 qubits; can be raised to 20 at most |
+| Maximum age of a reading | `max_age_hours` | 12 h; `None` switches it off |
 
 These are our defaults; change them as needed (`ProbeThresholds(...)` and the
-arguments of the functions). The verdict is PASS when no coupler is a fault
-and the pooled slope is at or above its pass line.
+arguments of the functions). The verdict is FAIL when a coupler is a fault or
+the pooled slope is below its pass line; otherwise WARN when the reading is
+older than its maximum age; otherwise PASS. The age is checked when you give
+the time the probe ran (`measured_at`); without it, it is not checked.
 
 Limits of the probe:
 
@@ -221,7 +229,9 @@ Limits of the probe:
   starting points; tune them for your device and workload.
 - The circuits have depth one. The probe does not see errors that build up in
   deeper circuits.
-- It describes the device at the moment the circuits ran.
+- It describes the device at the moment the circuits ran. To have that
+  moment be the moment your job ran, embed the probe in the job (see "When
+  the queue is long").
 - A pass at 500 shots says that no judged coupler is a fault. It does not say
   that every coupler works. Couplers listed as "not judged" were not decided;
   more shots or more circuits lower the standard error.
@@ -238,11 +248,173 @@ Limits of the probe:
 - Whatever your Sampler does to the circuits (for example twirling or
   dynamical decoupling options) is part of what is measured.
 
+## When the queue is long
+
+On a busy processor a job can wait in the queue for hours or days.
+Processors recalibrate several times a day, so the calibration checked at
+submission may not be the calibration in force when the job executes. A
+separate probe job has the same problem: it can run hours away from the main
+job, under a different calibration. The checks above look at the moment of
+submission only. Four tools cover the time between submission and execution.
+
+### 1. Embedded probe: probe and main circuits in one job
+
+`embed_probe` puts the probe circuits in front of your own PUBs, in one list
+that you submit as one Sampler job, so that they execute in the same job
+under the same calibration. `read_embedded` takes the job's result apart:
+it reads the probe part and hands back your own results untouched, in your
+order.
+
+```python
+from qiskit_ibm_runtime import SamplerV2
+from veneta_qpu_preflight import embed_probe, read_embedded
+
+embedded = embed_probe(transpiled_circuits, "plan.json", seed=1)   # or a list of couplers; or None: the circuits' own
+job = SamplerV2(mode=backend).run(embedded.pubs, shots=1000)      # one job; you submit it
+saved = embedded.to_dict()                                        # keep this with the job ID
+
+reading = read_embedded(saved, job.result())
+print(reading.format_text())       # PASS, WARN or FAIL for the job, with the execution window
+my_results = reading.user_results  # your PUB results, untouched
+```
+
+`embedded.index_map` says where everything is: `{"probe": [0, ..., 19],
+"user": [20, ...]}`. The probe circuits run at the job's number of shots; the
+default verdict lines assume 500 or more. When the result carries execution
+spans, the start of the probe's span is taken as the time the probe ran, the
+age of the reading is checked (see 4), and, where the spans say which PUBs
+they hold, the report gives how far apart the probe and your circuits ran.
+
+Cost: the probe adds `n_circuits` circuits of depth one (20 by default) to
+your job. At 1,000 shots that is 20,000 extra shots of short circuits, billed
+to your account with the rest of the job; fewer circuits (`n_circuits=10`)
+halve it and widen the standard errors. Whatever options your Sampler
+applies to the job (twirling, dynamical decoupling) apply to the probe too.
+The probe circuits are already on physical qubits: put them in the list as
+they are, not through a pass manager.
+
+### 2. Post-check against the calibration in force at execution
+
+`post_check` takes the properties read at submission, the properties in
+force at execution, and the plan. It lists, per qubit and coupler the plan
+uses, every value the check reads that changed (old value, new value, the
+date of each), re-runs the plan check on the execution-time properties, and
+gives one verdict:
+
+| Verdict | Meaning |
+|---|---|
+| `UNCHANGED` | no value the check reads changed on the plan's qubits and couplers |
+| `CHANGED-STILL-PASS` | values changed; the plan check on the execution-time properties is PASS |
+| `CHANGED-WARN` | values changed; that check is WARN |
+| `CHANGED-FAIL` | values changed; that check is FAIL |
+
+An entry present on one side only counts as a change. An entry re-dated with
+the same value is counted separately and is not a change. Both plan checks
+are in the result (`result.submission`, `result.execution`); `UNCHANGED`
+speaks about the values, and the execution-time check still reports, for
+example, a calibration that was older than the age limit when the job ran.
+
+```python
+from veneta_qpu_preflight import execution_window, post_check
+
+at_submission = backend.properties().to_dict()      # read when you submit
+# ... the job waits in the queue and runs ...
+window = execution_window(job)        # reads the job's execution spans; None when absent
+at_execution = backend.properties(datetime=window.start).to_dict()
+
+result = post_check(at_submission, at_execution, "plan.json", executed_at=window.start)
+print(result.verdict)                 # e.g. "CHANGED-STILL-PASS"
+print(result.format_text())
+```
+
+`execution_window` reads `job.metrics()["execution"]["execution_spans"]`
+where present, then `job.result().metadata["execution"]["execution_spans"]`;
+it also accepts a result, either dictionary, or the spans themselves, and
+returns `None` when no spans are found. The job's "running" timestamp is not
+used: it can be earlier than the execution itself. Fetching the properties
+of a past moment is done by qiskit-ibm-runtime with your account; this
+package opens no connection:
+
+```python
+from qiskit_ibm_runtime import QiskitRuntimeService
+
+service = QiskitRuntimeService()
+backend = service.backend("<backend name>")
+at_execution = backend.properties(datetime=window.start).to_dict()
+```
+
+From the command line, with the properties saved as JSON (and optionally the
+job's metrics or the result's metadata, with the spans as ISO 8601 strings):
+
+```
+veneta-qpu-preflight post-check at_submission.json at_execution.json plan.json --executed-at 2030-01-02T04:00:00Z
+veneta-qpu-preflight post-check at_submission.json at_execution.json plan.json --execution-metadata metadata.json
+```
+
+Exit status 2 when the check on the execution-time properties is FAIL
+(always the case for `CHANGED-FAIL`), 0 otherwise.
+
+### 3. Queue warning
+
+Give the number of pending jobs, as you read it from
+`backend.status().pending_jobs`, and optionally your own estimate of the
+seconds one job takes. The package has no queue model of its own.
+
+- With an estimate: WARN when pending jobs x seconds per job is longer than
+  `queue_wait_warn_hours` (default 12 h, the same as the probe's maximum age).
+- Without one: WARN at or above `queue_pending_jobs_warn` pending jobs
+  (default 100); the reason says that it is based on the count alone.
+
+A WARN recommends the embedded probe and the post-check.
+
+```python
+from veneta_qpu_preflight import check_circuits, queue_warning
+
+print(queue_warning(backend.status().pending_jobs).format_text())
+# or as part of the plan's verdict:
+result = check_circuits(backend, transpiled, pending_jobs=backend.status().pending_jobs, seconds_per_job=60)
+```
+
+```
+veneta-qpu-preflight properties.json plan.json --pending-jobs 250 [--seconds-per-job 60]
+veneta-qpu-preflight queue --pending-jobs 250 [--seconds-per-job 60] [--wait-warn-hours 12] [--pending-jobs-warn 100]
+```
+
+The queue can grow or shrink after you read the count, and jobs differ in
+length: the result is a warning, not a prediction.
+
+### 4. Maximum age of a probe reading
+
+A probe reading describes the device at the moment the probe ran. With the
+time it ran (`measured_at`, filled in from the execution spans by
+`read_embedded`), a reading older than `ProbeThresholds(max_age_hours=...)`
+(default 12 h) cannot give PASS: it is a WARN with the reason "probe older
+than 12 h". A FAIL stays a FAIL. `result.at(later)` takes the age again at a
+later moment.
+
+```python
+from veneta_qpu_preflight import ProbeThresholds, read_probe
+
+result = read_probe(description, samples, measured_at=window.start,
+                    thresholds=ProbeThresholds(max_age_hours=6))
+```
+
+```
+veneta-qpu-preflight probe description.json samples.json --measured-at 2030-01-02T04:00:00Z --probe-max-age-hours 6
+```
+
+`samples.json` is a list of counts dictionaries, one per probe circuit;
+`description.json` is `description.to_dict()`, or `embedded.to_dict()` of an
+embedded probe with one entry per PUB in `samples.json`. Exit status: 0 for
+PASS or WARN, 2 for FAIL, 1 when the input cannot be read.
+
 ## Limits of the calibration check
 
 - The calibration check reads what the device reports. It does not measure
   anything, and a PASS is not a guarantee of how a job will run.
 - A fault that appears after the calibration was taken is not visible to it.
+  A recalibration between submission and execution is visible only to the
+  post-check (see "When the queue is long").
 - `rzz` and `rx` entries are present only when the backend was opened with
   fractional gates enabled.
 - The age check uses the date of the properties as a whole. Individual

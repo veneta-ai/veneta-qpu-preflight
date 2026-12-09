@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.0 (2026-12-10)
+
+For jobs that wait in a long queue, where the calibration checked at
+submission may not be the one in force at execution.
+
+- Embedded probe (`veneta_qpu_preflight.embedded`): `embed_probe` puts the
+  probe circuits in front of the user's own PUBs, for one Sampler job, and
+  returns the combined list with an index map; `read_embedded` splits the
+  result, reads the probe with `read_probe`, and returns PASS, WARN or FAIL
+  for the job with the user's results untouched and the execution window
+  where the result carries execution spans.
+- Execution-time post-check (`veneta_qpu_preflight.postcheck`): `post_check`
+  compares the properties at submission with those in force at execution,
+  per qubit and coupler of the plan (old value, new value, dates), re-runs the
+  plan check on the execution-time properties, and gives UNCHANGED,
+  CHANGED-STILL-PASS, CHANGED-WARN or CHANGED-FAIL. `execution_window` reads
+  the execution spans of a job, a result or a metadata dictionary, and
+  returns `None` when they are absent.
+- Queue warning (`queue_warning`, and `pending_jobs` / `seconds_per_job` on
+  `check_plan`, `check_properties` and `check_circuits`): WARN when the
+  user's estimate of the wait is longer than `queue_wait_warn_hours`
+  (default 12), or, without an estimate, at or above
+  `queue_pending_jobs_warn` pending jobs (default 100).
+- Probe validity: `ProbeThresholds.max_age_hours` (default 12). A reading
+  older than this, given the time the probe ran (`measured_at`), is a WARN,
+  never a PASS. `ProbeResult` carries `measured_at`, `age_hours`, `reasons`
+  and `at(now)`. `ProbeResult.passed` is true only for PASS.
+- Command line: `post-check`, `probe` and `queue` commands; `--pending-jobs`,
+  `--seconds-per-job`, `--queue-wait-warn-hours` and
+  `--queue-pending-jobs-warn` on the check. The existing invocation is
+  unchanged.
+- The output of every existing call is unchanged when the new arguments are
+  not used, except that a probe reading's JSON form has four more keys
+  (`measured_at`, `checked_at`, `age_hours`, `reasons`).
+
 ## 0.1.0 (2026-12-07)
 
 Initial version.

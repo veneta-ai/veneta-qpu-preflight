@@ -25,6 +25,17 @@ submits nothing.
 2. **The age of the calibration is checked.** A calibration older than the
    limit (36 h by default) is reported, and a calibration without a date is
    reported as not checked.
+
+   The timestamp of a properties file can move while the entries a circuit
+   uses stay old: each entry carries its own date, and a recalibration may
+   renew only some of them. The check therefore also
+   reports the age of every entry the plan uses (the gate errors of its
+   couplers and qubits, the readout errors of its measured qubits, T1 and
+   T2): the oldest entry, the median age, and how many are older than
+   `max_entry_age_hours` (36 h by default). A used entry older than that
+   limit, and older than the date of the file, is a WARN that names the
+   entry, its date and its age. An entry without a date is counted as not
+   dated and gives no finding.
 3. **There is one verdict for the whole execution plan, and a written
    exception for control couplers.** A plan can have several parts (for
    example several circuits); the plan's verdict is the worst of them. A
@@ -74,6 +85,7 @@ Example output (invented values):
 
 ```
 pre-flight: FAIL | backend fake_device | calibration 2030-01-01T00:00:00+00:00 (properties) | age 40.0 h
+  entry ages: 33 of 33 used entries dated | oldest cz gate_error of coupler (0, 1) dated 2030-01-01 00:00+00:00, 40.0 h old | median 40.0 h | 33 older than 36 h
   WARN: the calibration is 40.0 h old (limit 36 h)
   [FAIL] main | couplers 4 | qubits 5 | measured 5
       FAIL: qubit 4: readout error 0.12 (fail limit 0.1)
@@ -143,7 +155,8 @@ command line).
 | T1, T2 per qubit | `coherence_warn_us` | 30 microseconds | WARN below |
 | `cz` gate length against the median over the part's couplers | `gate_length_ratio_warn` | 2 | WARN above |
 | Age of the calibration | `max_calibration_age_hours` | 36 h | WARN above; `None` switches it off |
-| | `stale_is_failure` | false | when true, FAIL instead of WARN |
+| Age of each entry the plan uses, from the entry's own date | `max_entry_age_hours` | 36 h | WARN above, when also older than the file's date; `None` switches it off |
+| | `stale_is_failure` | false | when true, FAIL instead of WARN (for both age checks) |
 | Missing entry, or an entry that is not a number | | | FAIL (never read as zero) |
 | Declared control coupler | `control_couplers` | none | CONTROL instead of FAIL |
 
@@ -312,7 +325,8 @@ An entry present on one side only counts as a change. An entry re-dated with
 the same value is counted separately and is not a change. Both plan checks
 are in the result (`result.submission`, `result.execution`); `UNCHANGED`
 speaks about the values, and the execution-time check still reports, for
-example, a calibration that was older than the age limit when the job ran.
+example, a calibration that was older than the age limit when the job ran,
+or entries the plan uses that were older than `max_entry_age_hours` then.
 
 ```python
 from veneta_qpu_preflight import execution_window, post_check
@@ -417,8 +431,10 @@ PASS or WARN, 2 for FAIL, 1 when the input cannot be read.
   post-check (see "When the queue is long").
 - `rzz` and `rx` entries are present only when the backend was opened with
   fractional gates enabled.
-- The age check uses the date of the properties as a whole. Individual
-  entries can carry their own, older dates; these are not checked.
+- The entry age check reads the dates the properties give per entry. A
+  `Target` carries no dates, so neither age check applies to it, and the
+  result says the entries are not dated. The dates of gate lengths are not
+  checked.
 - Only the listed single-qubit gates are checked.
 - A coupler is treated as undirected; where a source lists both directions,
   the larger error is used.

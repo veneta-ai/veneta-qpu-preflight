@@ -39,7 +39,8 @@ class Thresholds:
         max_calibration_age_hours: a calibration older than this is reported
             (default 36).  ``None`` switches the age check off.
         stale_is_failure: when true, a calibration older than the limit is a
-            FAIL instead of a WARN (default false).
+            FAIL instead of a WARN (default false).  The same holds for an
+            entry older than ``max_entry_age_hours``.
         queue_wait_warn_hours: used only when the number of pending jobs is
             given.  When the expected wait in the queue is longer than this,
             the plan gets a WARN: the calibration checked now may not be the
@@ -47,6 +48,11 @@ class Thresholds:
         queue_pending_jobs_warn: used only when the number of pending jobs is
             given and no time per job is: at or above this many pending jobs
             the plan gets a WARN (default 100).
+        max_entry_age_hours: an entry the plan uses (a gate error, a readout
+            error, T1 or T2 of a part's couplers and qubits) whose own date is
+            older than this is reported (default 36, the same as
+            ``max_calibration_age_hours``, and set separately).  ``None``
+            switches the entry age check off; the ages are still listed.
     """
 
     two_qubit_error_fail: float = 0.05
@@ -61,6 +67,7 @@ class Thresholds:
     stale_is_failure: bool = False
     queue_wait_warn_hours: float = 12.0
     queue_pending_jobs_warn: int = 100
+    max_entry_age_hours: Optional[float] = 36.0
 
     def two_qubit_fail_for(self, gate: str) -> float:
         """The fail limit that applies to ``gate``."""

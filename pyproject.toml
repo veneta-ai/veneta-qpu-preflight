@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veneta-qpu-preflight"
-version = "0.2.0"
+version = "0.2.1"
 description = "Pre-flight checks before a QPU job: the plan against the reported calibration, a depth-one live probe of the couplers, and checks for jobs that wait in a long queue."
 readme = "README.md"
 requires-python = ">=3.10"

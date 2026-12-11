@@ -17,7 +17,7 @@ outlast the calibration.
 """
 from .api import check_properties
 from .calibration import Calibration
-from .check import CONTROL, FAIL, PASS, WARN, Finding, PartResult, PlanResult, check_plan
+from .check import CONTROL, FAIL, PASS, WARN, EntryAge, EntryAges, Finding, PartResult, PlanResult, check_plan
 from .circuits import check_circuits, part_from_circuit, parts_from_circuits
 from .embedded import EmbeddedJob, EmbeddedResult, embed_probe, read_embedded
 from .plan import Part, parts_from_plan
@@ -54,7 +54,7 @@ from .thresholds import (
     Thresholds,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "CHANGED_FAIL",
@@ -69,6 +69,8 @@ __all__ = [
     "DEFAULT_TWO_QUBIT_GATES",
     "EmbeddedJob",
     "EmbeddedResult",
+    "EntryAge",
+    "EntryAges",
     "ExecutionWindow",
     "FAIL",
     "Finding",

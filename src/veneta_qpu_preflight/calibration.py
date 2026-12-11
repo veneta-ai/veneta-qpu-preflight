@@ -9,6 +9,10 @@ Two sources are understood:
 * a ``qiskit.transpiler.Target`` (:meth:`Calibration.from_target`), which
   carries the errors and gate lengths but no calibration date.
 
+A properties dictionary also gives every entry its own date.  These dates
+are kept next to the values, because the date of the file as a whole can
+move while the entries a circuit uses keep an older date.
+
 Nothing here measures anything: the values are what the device reports.
 """
 from __future__ import annotations
@@ -45,6 +49,13 @@ def _worse(old: Optional[float], new: float) -> float:
     if math.isnan(old) or math.isnan(new):
         return float("nan")
     return max(old, new)
+
+
+def _older(slot: Dict[Any, _dt.datetime], key: Any, date: _dt.datetime) -> None:
+    """Keep the older of two dates of one entry (both directions of a coupler)."""
+    old = slot.get(key)
+    if old is None or date < old:
+        slot[key] = date
 
 
 def _microseconds(value: float, unit: Optional[str]) -> float:
@@ -84,7 +95,15 @@ class Calibration:
         single_qubit_error: ``{gate name: {qubit: error}}``.
         readout_error: ``{qubit: error}``.
         t1_us, t2_us: ``{qubit: microseconds}``.
+        two_qubit_error_date, single_qubit_error_date: the date of each
+            error entry, in the same shape as the error dictionaries.
+        readout_error_date, t1_date, t2_date: ``{qubit: date}``.
         source: ``"properties"`` or ``"target"``.
+
+    The date dictionaries hold only the entries the source dates.  A
+    ``Target`` dates nothing, so they stay empty for that source
+    (:attr:`entry_dates_available` is false).  Where a source lists both
+    directions of a coupler, the older of the two dates is kept.
 
     A value the source lists but that is not a finite number is kept as
     ``nan`` so that the check can report it; it is never read as zero.
@@ -100,7 +119,17 @@ class Calibration:
     readout_error: Dict[int, float] = field(default_factory=dict)
     t1_us: Dict[int, float] = field(default_factory=dict)
     t2_us: Dict[int, float] = field(default_factory=dict)
+    two_qubit_error_date: Dict[str, Dict[Coupler, _dt.datetime]] = field(default_factory=dict)
+    single_qubit_error_date: Dict[str, Dict[int, _dt.datetime]] = field(default_factory=dict)
+    readout_error_date: Dict[int, _dt.datetime] = field(default_factory=dict)
+    t1_date: Dict[int, _dt.datetime] = field(default_factory=dict)
+    t2_date: Dict[int, _dt.datetime] = field(default_factory=dict)
     source: str = "properties"
+
+    @property
+    def entry_dates_available(self) -> bool:
+        """False for a source that carries no per-entry dates (a ``Target``)."""
+        return self.source != "target"
 
     # -- builders ---------------------------------------------------------
 
@@ -126,6 +155,7 @@ class Calibration:
             qubits = [int(q) for q in gate.get("qubits", [])]
             params = {p.get("name"): p for p in gate.get("parameters", [])}
             error = _number(params.get("gate_error", {}).get("value")) if "gate_error" in params else None
+            error_date = parse_time(params["gate_error"].get("date")) if "gate_error" in params else None
             length = None
             if "gate_length" in params:
                 length = _number(params["gate_length"].get("value"))
@@ -136,18 +166,26 @@ class Calibration:
                 if "gate_error" in params:
                     slot = cal.two_qubit_error.setdefault(name, {})
                     slot[key] = _worse(slot.get(key), float("nan") if error is None else error)
+                    if error_date is not None:
+                        _older(cal.two_qubit_error_date.setdefault(name, {}), key, error_date)
                 if length is not None and not math.isnan(length):
                     slot = cal.two_qubit_length_ns.setdefault(name, {})
                     slot[key] = max(slot.get(key, 0.0), length)
             elif len(qubits) == 1 and "gate_error" in params:
                 slot1 = cal.single_qubit_error.setdefault(name, {})
                 slot1[qubits[0]] = _worse(slot1.get(qubits[0]), float("nan") if error is None else error)
+                if error_date is not None:
+                    _older(cal.single_qubit_error_date.setdefault(name, {}), qubits[0], error_date)
+        dates = {"readout_error": cal.readout_error_date, "T1": cal.t1_date, "T2": cal.t2_date}
         for index, entries in enumerate(properties["qubits"]):
             for entry in entries:
                 name = entry.get("name")
                 if name not in ("readout_error", "T1", "T2"):
                     continue
                 value = _number(entry.get("value"))
+                entry_date = parse_time(entry.get("date"))
+                if entry_date is not None and (name == "readout_error" or value is not None):
+                    dates[name][index] = entry_date
                 if name == "readout_error":
                     cal.readout_error[index] = float("nan") if value is None else value
                 elif value is not None:
@@ -160,8 +198,9 @@ class Calibration:
         """Read a ``qiskit.transpiler.Target``.
 
         The error of the ``measure`` instruction is taken as the readout
-        error.  A target carries no calibration date, so the age of the
-        calibration cannot be checked from this source.
+        error.  A target carries no calibration date and no entry dates, so
+        neither the age of the calibration nor that of its entries can be
+        checked from this source.
         """
         cal = cls(backend_name=backend_name, last_update=None, source="target")
         for name in target.operation_names:

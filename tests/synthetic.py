@@ -77,3 +77,17 @@ def plan(control=None):
     if control:
         part["control_couplers"] = control
     return {"parts": {"main": part}}
+
+
+def set_date(props, name, qubits, date, parameter="gate_error"):
+    """Give one gate parameter its own date (``None`` removes the date), in a copy."""
+    out = copy.deepcopy(props)
+    for g in out["gates"]:
+        if g["gate"] == name and sorted(g["qubits"]) == sorted(qubits):
+            for p in g["parameters"]:
+                if p["name"] == parameter:
+                    if date is None:
+                        p.pop("date", None)
+                    else:
+                        p["date"] = date
+    return out

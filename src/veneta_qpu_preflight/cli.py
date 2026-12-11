@@ -94,7 +94,13 @@ def _add_threshold_args(p: argparse.ArgumentParser) -> None:
         "--max-calibration-age-hours", type=_age, default=_D.max_calibration_age_hours,
         help="default %(default)s; 'none' switches the age check off",
     )
-    p.add_argument("--stale-is-failure", action="store_true", help="a calibration older than the limit is a FAIL, not a WARN")
+    p.add_argument(
+        "--max-entry-age-hours", type=_age, default=_D.max_entry_age_hours,
+        help="age limit of each calibration entry the plan uses, from the entry's own date; "
+        "default %(default)s; 'none' switches the entry age check off",
+    )
+    p.add_argument("--stale-is-failure", action="store_true",
+                   help="a calibration or a used entry older than its limit is a FAIL, not a WARN")
     p.add_argument("--two-qubit-gates", type=_names, default=list(DEFAULT_TWO_QUBIT_GATES), help="default cz,rzz")
     p.add_argument("--single-qubit-gates", type=_names, default=list(DEFAULT_SINGLE_QUBIT_GATES), help="default sx,rx")
     p.add_argument("--required-gates", type=_names, default=[], help="gates that must have entries even if reported nowhere")
@@ -178,6 +184,7 @@ def _thresholds(args: argparse.Namespace) -> Thresholds:
         stale_is_failure=args.stale_is_failure,
         queue_wait_warn_hours=args.queue_wait_warn_hours,
         queue_pending_jobs_warn=args.queue_pending_jobs_warn,
+        max_entry_age_hours=args.max_entry_age_hours,
     )
 
 

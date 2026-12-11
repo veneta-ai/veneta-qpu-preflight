@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.1 (2026-12-11)
+
+The date of a properties file can move while the entries a circuit uses
+keep an older date. This release checks the age of each entry the plan uses.
+
+- `Calibration.from_properties_dict` keeps the date of every gate error,
+  readout error, T1 and T2 entry, in dictionaries parallel to the values
+  (`two_qubit_error_date`, `single_qubit_error_date`, `readout_error_date`,
+  `t1_date`, `t2_date`). Where both directions of a coupler are listed, the
+  older date is kept. A `Target` dates nothing; `entry_dates_available` is
+  false for it.
+- `check_plan` takes the age of every entry the plan uses at `now` and
+  reports, per part and for the plan (`entry_ages`, an `EntryAges`): the
+  oldest entry with its date and age, the median age, and the count older
+  than the limit. A used entry older than `Thresholds.max_entry_age_hours`
+  (default 36 h) and older than the date of the file is a WARN, or a FAIL
+  with `stale_is_failure` (CONTROL on a declared control coupler). Entries
+  without a date are counted as not dated and give no finding.
+- Command line: `--max-entry-age-hours` (`none` switches the check off).
+- The text report has one more line (`entry ages: ...`) under the first, and
+  the JSON form has `entry_ages` for the plan and for each part, and
+  `max_entry_age_hours` among the thresholds. A plan whose entries are all as
+  new as the file gets the same verdict and findings as before.
+
 ## 0.2.0 (2026-12-10)
 
 For jobs that wait in a long queue, where the calibration checked at

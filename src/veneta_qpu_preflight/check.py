@@ -9,7 +9,9 @@ For every part of the plan the check lists findings at three levels:
 * CONTROL: the same, on a coupler the plan declares as kept on purpose with
   a written reason; it is listed and does not fail the part;
 * WARN: a value at or above its warning level, a short T1 or T2, an
-  unusually long two-qubit gate, or a calibration older than the limit.
+  unusually long two-qubit gate, a calibration older than the limit, or an
+  entry the part uses whose own date is older than the limit and older than
+  the date of the calibration as a whole.
 
 A part's verdict is FAIL when it has a FAIL finding, else WARN when it has a
 WARN finding, else PASS.  The plan's verdict is the worst of its parts and of
@@ -24,7 +26,7 @@ import datetime as _dt
 import math
 import statistics
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .calibration import Calibration, Coupler, parse_time
 from .plan import Part
@@ -74,6 +76,131 @@ class Finding:
         return out
 
 
+def _show_date(t: _dt.datetime) -> str:
+    return t.isoformat(sep=" ", timespec="minutes")
+
+
+@dataclass
+class EntryAge:
+    """The date and the age of one calibration entry a plan uses.
+
+    ``entry`` names the entry (``"rzz gate_error"``, ``"readout error"``,
+    ``"T1"``, ...); exactly one of ``coupler`` and ``qubit`` is set.
+    """
+
+    entry: str
+    date: _dt.datetime
+    age_hours: float
+    coupler: Optional[Coupler] = None
+    qubit: Optional[int] = None
+
+    def subject(self) -> str:
+        if self.coupler is not None:
+            return "coupler (%d, %d)" % self.coupler
+        return "qubit %d" % self.qubit
+
+    def describe(self) -> str:
+        return "%s of %s dated %s, %.1f h old" % (self.entry, self.subject(), _show_date(self.date), self.age_hours)
+
+    def to_dict(self) -> Dict[str, Any]:
+        out: Dict[str, Any] = {"entry": self.entry}
+        if self.coupler is not None:
+            out["coupler"] = list(self.coupler)
+        if self.qubit is not None:
+            out["qubit"] = self.qubit
+        out["date"] = self.date.isoformat()
+        out["age_hours"] = self.age_hours
+        return out
+
+
+@dataclass
+class EntryAges:
+    """The ages of the calibration entries a part, or a whole plan, uses.
+
+    The entries are the ones the check reads on the part's couplers and
+    qubits: the error of every checked two-qubit gate per coupler, the error
+    of every checked single-qubit gate per qubit, the readout error of every
+    measured qubit, and T1 and T2.  An entry the source does not date is
+    counted in ``not_dated`` and gives no finding.
+
+    Attributes:
+        entries_used: the entries present in the calibration that the check
+            reads for this part or plan.
+        not_dated: how many of them carry no date.
+        oldest: the oldest dated entry, or ``None``.
+        median_age_hours: the median age of the dated entries, or ``None``.
+        older_than_limit: how many dated entries are older than
+            ``limit_hours``; ``None`` when the limit is switched off.
+        limit_hours: ``Thresholds.max_entry_age_hours``.
+        note: why no entry is dated, where that is known (a ``Target``).
+    """
+
+    entries_used: int
+    not_dated: int
+    oldest: Optional[EntryAge]
+    median_age_hours: Optional[float]
+    older_than_limit: Optional[int]
+    limit_hours: Optional[float]
+    note: Optional[str] = None
+
+    @property
+    def dated(self) -> int:
+        return self.entries_used - self.not_dated
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "entries_used": self.entries_used,
+            "dated": self.dated,
+            "not_dated": self.not_dated,
+            "oldest": None if self.oldest is None else self.oldest.to_dict(),
+            "median_age_hours": self.median_age_hours,
+            "older_than_limit": self.older_than_limit,
+            "limit_hours": self.limit_hours,
+            **({} if self.note is None else {"note": self.note}),
+        }
+
+    def format_text(self) -> str:
+        """One line: dated count, oldest entry, median age, count over the limit."""
+        if self.entries_used == 0:
+            return "entry ages: no entries used"
+        if self.dated == 0:
+            return "entry ages: %d used entries, not dated%s" % (
+                self.entries_used, "" if self.note is None else " (%s)" % self.note)
+        items = ["%d of %d used entries dated" % (self.dated, self.entries_used)]
+        if self.oldest is not None:
+            items.append("oldest %s" % self.oldest.describe())
+        if self.median_age_hours is not None:
+            items.append("median %.1f h" % self.median_age_hours)
+        if self.limit_hours is None:
+            items.append("limit off")
+        else:
+            items.append("%d older than %g h" % (self.older_than_limit or 0, self.limit_hours))
+        if self.not_dated:
+            items.append("%d not dated" % self.not_dated)
+        return "entry ages: " + " | ".join(items)
+
+
+_UsedEntry = Tuple[str, Optional[Coupler], Optional[int], Optional[_dt.datetime]]
+
+
+def _entry_ages(used: Sequence[_UsedEntry], checked_at: _dt.datetime, limit: Optional[float], note: Optional[str]) -> EntryAges:
+    ages = [
+        EntryAge(entry, date, (checked_at - date).total_seconds() / 3600.0, coupler=coupler, qubit=qubit)
+        for entry, coupler, qubit, date in used
+        if date is not None
+    ]
+    oldest = max(ages, key=lambda a: a.age_hours) if ages else None
+    return EntryAges(
+        entries_used=len(used),
+        not_dated=len(used) - len(ages),
+        oldest=oldest,
+        median_age_hours=statistics.median(a.age_hours for a in ages) if ages else None,
+        older_than_limit=None if limit is None else sum(1 for a in ages if a.age_hours > limit),
+        limit_hours=limit,
+        note=note if not ages else None,
+    )
+
+
 def _verdict(findings: Iterable[Finding]) -> str:
     levels = {f.level for f in findings}
     return FAIL if FAIL in levels else WARN if WARN in levels else PASS
@@ -88,6 +215,7 @@ class PartResult:
     qubits_used: int
     measured_qubits: int
     findings: List[Finding] = field(default_factory=list)
+    entry_ages: Optional[EntryAges] = None
 
     @property
     def verdict(self) -> str:
@@ -106,6 +234,7 @@ class PartResult:
             "fail": [f.to_dict() for f in self.of_level(FAIL)],
             "control": [f.to_dict() for f in self.of_level(CONTROL)],
             "warn": [f.to_dict() for f in self.of_level(WARN)],
+            **({} if self.entry_ages is None else {"entry_ages": self.entry_ages.to_dict()}),
         }
 
 
@@ -123,6 +252,7 @@ class PlanResult:
     thresholds: Thresholds
     gates_checked: Dict[str, List[str]]
     queue: Optional[QueueCheck] = None
+    entry_ages: Optional[EntryAges] = None
 
     @property
     def verdict(self) -> str:
@@ -148,6 +278,7 @@ class PlanResult:
             "last_update_date": None if self.last_update is None else self.last_update.isoformat(),
             "checked_at": self.checked_at.isoformat(),
             "calibration_age_hours": self.calibration_age_hours,
+            **({} if self.entry_ages is None else {"entry_ages": self.entry_ages.to_dict()}),
             "calibration": [f.to_dict() for f in self.calibration_findings],
             "thresholds": self.thresholds.to_dict(),
             "gates_checked": self.gates_checked,
@@ -168,6 +299,8 @@ class PlanResult:
                 age,
             )
         ]
+        if self.entry_ages is not None:
+            lines.append("  " + self.entry_ages.format_text())
         for f in self.calibration_findings:
             lines.append("  %s: %s" % (f.level, f.reason))
         if self.queue is not None and self.queue.verdict == PASS:
@@ -203,8 +336,10 @@ def _check_part(
     single_qubit_gates: Sequence[str],
     required_gates: Sequence[str],
     gate_length_gate: str,
-) -> PartResult:
+    checked_at: _dt.datetime,
+) -> Tuple[PartResult, List[_UsedEntry]]:
     findings: List[Finding] = []
+    used: List[_UsedEntry] = []
     qubits = set(part.qubits) | set(part.measured_qubits)
     for key in part.couplers:
         qubits.update(key)
@@ -225,6 +360,9 @@ def _check_part(
             unchecked += 1
             continue
         control_reason = part.control_couplers.get(key)
+        for g in gates:
+            if key in cal.two_qubit_error.get(g, {}):
+                used.append(("%s gate_error" % g, key, None, cal.two_qubit_error_date.get(g, {}).get(key)))
         problems = []
         for g in gates:
             value = cal.two_qubit_error.get(g, {}).get(key)
@@ -279,6 +417,14 @@ def _check_part(
             )
         )
     for q in sorted(qubits):
+        if q in part.measured_qubits and q in cal.readout_error:
+            used.append(("readout error", None, q, cal.readout_error_date.get(q)))
+        for g in gates_1q:
+            if q in cal.single_qubit_error.get(g, {}):
+                used.append(("%s gate_error" % g, None, q, cal.single_qubit_error_date.get(g, {}).get(q)))
+        for label, table, dates in (("T1", cal.t1_us, cal.t1_date), ("T2", cal.t2_us, cal.t2_date)):
+            if q in table:
+                used.append((label, None, q, dates.get(q)))
         if q in part.measured_qubits:
             value = cal.readout_error.get(q)
             problem = _entry_problem(value, th.readout_error_fail, "readout error")
@@ -299,13 +445,56 @@ def _check_part(
                 findings.append(
                     Finding(WARN, "%s %.0f us (warning level %g us)" % (label, table[q], th.coherence_warn_us), qubit=q)
                 )
-    return PartResult(
+    findings.extend(_entry_age_findings(cal, part, th, used, checked_at))
+    result = PartResult(
         name=part.name,
         couplers_used=len(part.couplers),
         qubits_used=len(qubits),
         measured_qubits=len(part.measured_qubits),
         findings=findings,
+        entry_ages=_entry_ages(used, checked_at, th.max_entry_age_hours, _entry_note(cal)),
     )
+    return result, used
+
+
+def _entry_note(cal: Calibration) -> Optional[str]:
+    if not cal.entry_dates_available:
+        return "a Target carries no entry dates"
+    return None
+
+
+def _entry_age_findings(
+    cal: Calibration, part: Part, th: Thresholds, used: Sequence[_UsedEntry], checked_at: _dt.datetime
+) -> List[Finding]:
+    """A finding for every used entry older than the limit and older than the calibration's date.
+
+    An entry dated at (or after) the date of the calibration as a whole is
+    left to the calibration age check, which already reports it.
+    """
+    limit = th.max_entry_age_hours
+    if limit is None:
+        return []
+    out: List[Finding] = []
+    for entry, coupler, qubit, date in used:
+        if date is None:
+            continue
+        age = (checked_at - date).total_seconds() / 3600.0
+        if age <= limit:
+            continue
+        if cal.last_update is not None and date >= cal.last_update:
+            continue
+        reason = "%s dated %s, %.1f h old (limit %g h)" % (entry, _show_date(date), age, limit)
+        if cal.last_update is not None:
+            reason += ", although the calibration is dated %s" % _show_date(cal.last_update)
+        control_reason = None if coupler is None else part.control_couplers.get(coupler)
+        if th.stale_is_failure:
+            level = CONTROL if control_reason is not None else FAIL
+        else:
+            level = WARN
+        out.append(
+            Finding(level, reason, coupler=coupler, qubit=qubit, control_reason=control_reason if level == CONTROL else None)
+        )
+    return out
 
 
 def check_plan(
@@ -342,9 +531,9 @@ def check_plan(
             ``("rzz", "rx")`` for a job that uses fractional gates.
         gate_length_gate: the two-qubit gate whose length is compared with
             the median over the part's couplers.  Default ``"cz"``.
-        now: the moment the age of the calibration is measured at (datetime
-            or ISO 8601 string; naive values are read as UTC).  The current
-            time when omitted.
+        now: the moment the age of the calibration and of its entries is
+            measured at (datetime or ISO 8601 string; naive values are read
+            as UTC).  The current time when omitted.
         pending_jobs: optional; the number of jobs ahead in the queue, as
             read from ``backend.status().pending_jobs``.  When given, the
             queue warning of :func:`veneta_qpu_preflight.queue_warning` is
@@ -356,6 +545,14 @@ def check_plan(
 
     Returns:
         A :class:`PlanResult`; ``.verdict`` is PASS, WARN or FAIL.
+
+    The age of every entry the plan uses is taken from the entry's own date
+    (``result.entry_ages`` for the plan, ``part.entry_ages`` per part): the
+    oldest entry, the median age and the count older than
+    ``thresholds.max_entry_age_hours``.  An entry older than that limit and
+    older than the date of the calibration as a whole is a WARN (a FAIL with
+    ``stale_is_failure``).  An entry without a date is counted as not dated
+    and gives no finding.
 
     A missing entry is a FAIL, never a zero.  If the calibration reports none
     of the listed gates, the couplers or qubits cannot be checked and that is
@@ -370,10 +567,16 @@ def check_plan(
     checked_at = parse_time(now) if now is not None else _dt.datetime.now(_dt.timezone.utc)
     if checked_at is None:
         raise ValueError("'now' is not a datetime or an ISO 8601 string: %r" % (now,))
-    results = [
-        _check_part(calibration, part, th, tuple(two_qubit_gates), tuple(single_qubit_gates), tuple(required_gates), gate_length_gate)
-        for part in parts
-    ]
+    results: List[PartResult] = []
+    plan_used: Dict[Tuple[str, Optional[Coupler], Optional[int]], _UsedEntry] = {}
+    for part in parts:
+        result, used = _check_part(
+            calibration, part, th, tuple(two_qubit_gates), tuple(single_qubit_gates), tuple(required_gates),
+            gate_length_gate, checked_at,
+        )
+        results.append(result)
+        for item in used:
+            plan_used.setdefault(item[:3], item)
     cal_findings: List[Finding] = []
     age: Optional[float] = None
     if calibration.last_update is not None:
@@ -416,4 +619,5 @@ def check_plan(
             "gate_length": [gate_length_gate],
         },
         queue=queue,
+        entry_ages=_entry_ages(list(plan_used.values()), checked_at, th.max_entry_age_hours, _entry_note(calibration)),
     )

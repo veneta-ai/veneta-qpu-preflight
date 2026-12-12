@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+Probe, then run, in one session.
+
+- `run_gated` (`veneta_qpu_preflight.gated`): checks the plan against a
+  freshly read calibration, opens a `Session` on the backend (or uses the
+  caller's), submits the probe circuits for the plan's couplers in it and
+  waits for them, reads the probe for the plan and for each part, reads the
+  calibration in force at the probe from its execution spans, and submits the
+  main PUBs in the same session only when the probe passes and the
+  calibration has not changed since. Otherwise it submits nothing more and
+  closes the session. It returns a `GatedRun` record: status, reasons, probe
+  job ID, verdict per part, calibration dates, main job ID or `None`.
+  `ProbeOptions` sets the probe's size, shots, gate, verdict lines, timeout
+  and Sampler options.
+- This is the one function of the package that submits jobs, through the
+  caller's backend object and account. There is no command-line form.
+- `read_probe` takes `couplers`, a subset of the probed couplers; the rows
+  and the pooled slope are then those of the subset. Without it the result is
+  unchanged.
+
 ## 0.2.1 (2026-12-11)
 
 The date of a properties file can move while the entries a circuit uses

@@ -12,8 +12,9 @@ and gives the reason for every finding.
 The check reads reported values only. A second, optional part is a live probe:
 a small set of depth-one circuits that you run with your own Sampler, and a
 reader for the samples (see "Live probe"). For jobs that wait in a long queue
-there are four more tools (see "When the queue is long"). The package itself
-submits nothing.
+there are four more tools (see "When the queue is long"). Apart from
+`run_gated` (see "Probe and run in one session"), which submits through your
+own backend object and account, the package submits nothing.
 
 ## Three things that are easy to miss
 
@@ -421,6 +422,118 @@ veneta-qpu-preflight probe description.json samples.json --measured-at 2030-01-0
 `description.json` is `description.to_dict()`, or `embedded.to_dict()` of an
 embedded probe with one entry per PUB in `samples.json`. Exit status: 0 for
 PASS or WARN, 2 for FAIL, 1 when the input cannot be read.
+
+## Probe and run in one session
+
+A probe submitted as its own job, and a main job submitted after it, wait in
+the queue separately. They can then run one right after the other, and the
+probe's verdict arrives after the main job has started. A check made at
+submission cannot help either: it describes the calibration at submission,
+not at execution. `run_gated` keeps the order inside one session: a short
+measurement taken just before the main job, inside the same session, and the
+main job only if that measurement passes.
+
+`run_gated(backend, plan, main_pubs, ...)` does the following.
+
+1. It reads the calibration from the backend and checks the plan against it
+   (as `check_plan`). Unless the verdict is PASS, or WARN with
+   `allow_warn=True`, it returns without opening a session.
+2. It opens a `Session` on the backend (`max_session_time` sets its maximum
+   time), or uses the session you pass as `session`.
+3. It submits the probe circuits for the couplers of the plan as one Sampler
+   job in the session and waits for the result.
+4. It reads the probe for the whole plan and for each part, with the same
+   reader as `read_probe`. It reads the calibration in force when the probe
+   ran, from the backend at the start of the probe's execution span.
+5. If the probe passes, it reads the calibration again. When nothing the
+   check reads has changed since the probe, the calibration date is the same,
+   and the plan check still passes, it submits your PUBs in the same session.
+6. Otherwise it submits nothing more and closes the session.
+7. It returns a `GatedRun` record.
+
+```python
+from qiskit_ibm_runtime import QiskitRuntimeService
+from veneta_qpu_preflight import ProbeOptions, run_gated
+
+backend = QiskitRuntimeService().backend("<backend name>")
+run = run_gated(
+    backend, "plan.json", transpiled_pubs,
+    max_session_time="15m",
+    probe_options=ProbeOptions(n_circuits=20, shots=500),
+    main_shots=4000,
+)
+print(run.format_text())
+if run.main_submitted:
+    result = run.main_job.result()
+saved = run.to_dict()      # keep this with the job IDs
+```
+
+The record holds the status, the reasons, the plan check before the
+session, the probe job ID, the probe verdict for the plan and for each part,
+the probe's execution window, the calibration dates read before the session,
+at the probe and before the main job, the comparison of the last two, and
+the main job ID (or `None`). The status is one of:
+
+| Status | Meaning |
+|---|---|
+| `MAIN-SUBMITTED` | the probe passed and the calibration did not change after it; the main PUBs are in the session |
+| `REFUSED-PREFLIGHT` | the plan check before the session did not pass; no session was opened |
+| `PROBE-FAILED` | the probe ran and its verdict, or that of a part, is not PASS |
+| `PROBE-UNREADABLE` | the probe job failed or timed out, or its samples could not be read |
+| `CALIBRATION-CHANGED` | the calibration changed after the probe, or could not be read again |
+| `REFUSED-RECHECK` | the calibration did not change, but the plan check on it does not pass |
+
+The main PUBs are never submitted when the probe fails or cannot be read.
+When they are not submitted, the session is closed. On an exception after
+the session was opened, the session is closed and the exception is raised
+again, with the record so far as its `gated_run` attribute. A session this
+function opened is also closed after the main PUBs are submitted; a closed
+session runs the jobs already in it and accepts no new ones. A session you
+pass in stays open after a successful run unless you set
+`close_after_main=True`.
+
+Details:
+
+- A declared control coupler is probed and listed, but its reading does not
+  stop the main job.
+- The probe's two-qubit gate is `rzz` when the backend offers it and `cz`
+  otherwise; `ProbeOptions(two_qubit_gate=...)` sets it.
+- `ProbeOptions(timeout=...)` limits the wait for the probe. A probe that
+  does not finish in time is not read, and the main job is not submitted.
+- `ProbeOptions(sampler_options=...)` sets the probe's Sampler options;
+  `sampler_options` sets those of the main job.
+- When the probe result carries no execution spans, the probe is read
+  without an age check, and the calibration read right after the probe is
+  recorded as the one in force. `require_execution_spans=True` treats such a
+  probe as unreadable instead.
+- A new calibration date with the same values counts as a change.
+- A light cone too large for the exact computation, or a plan without
+  couplers, is refused before anything is submitted.
+
+There is no command-line form. The command line reads saved files and opens
+no connection; this function needs a backend object, your account and your
+PUBs with their parameter values, which are better passed in Python.
+
+Limits:
+
+- Sessions are subject to the plan of your IBM Quantum account and to IBM's
+  session rules; the IBM documentation on execution modes
+  (https://quantum.cloud.ibm.com/docs/en/guides/execution-modes) says which
+  plans can use them, and the Open Plan cannot. Check that your plan allows
+  sessions before you use this function. Where it does not,
+  qiskit-ibm-runtime raises an error when the session is opened or the probe
+  is submitted, and the main job is not submitted.
+- Session time is billed under your plan's rules. For a session this can
+  include the time between its jobs, not only the time the circuits run.
+  `max_session_time` caps the session.
+- The probe adds a short job of a few seconds (by default 20 circuits of
+  depth one at 500 shots).
+- A pass is a pass at the moment the probe ran. It is not a guarantee of how
+  the main job will run. The probe has depth one and does not see errors that
+  build up in deeper circuits.
+- The function was tested with mocks and with the local testing mode of
+  qiskit-ibm-runtime 0.49 (a fake backend on a simulator), not on a
+  processor.
 
 ## Limits of the calibration check
 

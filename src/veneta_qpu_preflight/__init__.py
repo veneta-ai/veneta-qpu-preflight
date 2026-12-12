@@ -13,13 +13,28 @@ For long queues: :mod:`veneta_qpu_preflight.embedded` puts the probe inside
 the user's own job, :mod:`veneta_qpu_preflight.postcheck` compares the
 calibration at submission with the one in force at execution, and
 :mod:`veneta_qpu_preflight.queue_check` warns when the wait is likely to
-outlast the calibration.
+outlast the calibration.  :mod:`veneta_qpu_preflight.gated` runs the probe in a
+session and submits the main job in the same session only if the probe
+passes; it is the one module that submits jobs, through the caller's backend
+and account.
 """
 from .api import check_properties
 from .calibration import Calibration
 from .check import CONTROL, FAIL, PASS, WARN, EntryAge, EntryAges, Finding, PartResult, PlanResult, check_plan
 from .circuits import check_circuits, part_from_circuit, parts_from_circuits
 from .embedded import EmbeddedJob, EmbeddedResult, embed_probe, read_embedded
+from .gated import (
+    CALIBRATION_CHANGED,
+    MAIN_SUBMITTED,
+    PROBE_FAILED,
+    PROBE_UNREADABLE,
+    REFUSED_PREFLIGHT,
+    REFUSED_RECHECK,
+    CalibrationStamp,
+    GatedRun,
+    ProbeOptions,
+    run_gated,
+)
 from .plan import Part, parts_from_plan
 from .postcheck import (
     CHANGED_FAIL,
@@ -54,14 +69,16 @@ from .thresholds import (
     Thresholds,
 )
 
-__version__ = "0.2.1"
+__version__ = "0.3.0.dev0"
 
 __all__ = [
+    "CALIBRATION_CHANGED",
     "CHANGED_FAIL",
     "CHANGED_STILL_PASS",
     "CHANGED_WARN",
     "CONTROL",
     "Calibration",
+    "CalibrationStamp",
     "Change",
     "DEFAULT_GATE_LENGTH_GATE",
     "DEFAULT_PROBE_MAX_AGE_HOURS",
@@ -74,16 +91,23 @@ __all__ = [
     "ExecutionWindow",
     "FAIL",
     "Finding",
+    "GatedRun",
+    "MAIN_SUBMITTED",
     "PASS",
+    "PROBE_FAILED",
+    "PROBE_UNREADABLE",
     "Part",
     "PartResult",
     "PlanResult",
     "PostCheckResult",
     "ProbeDescription",
+    "ProbeOptions",
     "ProbeResult",
     "ProbeRow",
     "ProbeThresholds",
     "QueueCheck",
+    "REFUSED_PREFLIGHT",
+    "REFUSED_RECHECK",
     "Thresholds",
     "UNCHANGED",
     "WARN",
@@ -104,6 +128,7 @@ __all__ = [
     "queue_warning",
     "read_embedded",
     "read_probe",
+    "run_gated",
     "window_from_spans",
     "__version__",
 ]

@@ -667,6 +667,7 @@ def read_probe(
     max_cone_qubits: int = DEFAULT_MAX_CONE_QUBITS,
     measured_at: Any = None,
     now: Any = None,
+    couplers: Optional[Iterable[Any]] = None,
 ) -> ProbeResult:
     """Read the samples of a probe.
 
@@ -686,6 +687,11 @@ def read_probe(
             ``thresholds.max_age_hours`` (default 12 h) is a WARN, never a
             PASS.  Without it the age is not checked.
         now: the moment the age is taken at; the current time when omitted.
+        couplers: optional; a subset of the probed couplers.  The rows and
+            the pooled slope are then those of this subset only, for example
+            the couplers of one part of a plan.  The exact correlators are
+            still computed on the full probe, so the neighbours of a coupler
+            outside the subset count as they should.
 
     Per coupler, with m the measured and x the exact correlator of each
     circuit and S its number of shots::
@@ -716,10 +722,22 @@ def read_probe(
             raise ValueError("'now' is not a datetime or an ISO 8601 string: %r" % (now,))
     exact = exact_correlators(description, max_cone_qubits=max_cone_qubits)
     measured, shots = measured_correlators(description, results)
+    selected = list(description.couplers)
+    if couplers is not None:
+        position = {c: e for e, c in enumerate(description.couplers)}
+        wanted = [coupler_key(*pair) for pair in couplers]
+        missing = [c for c in wanted if c not in position]
+        if missing:
+            raise ValueError("not among the probed couplers: %s" % ", ".join(str(c) for c in missing))
+        if not wanted:
+            raise ValueError("'couplers' is empty")
+        columns = sorted({position[c] for c in wanted})
+        exact, measured = exact[:, columns], measured[:, columns]
+        selected = [description.couplers[e] for e in columns]
     variance = exact**2 * (1.0 - measured**2) / shots[:, None]
     weight = (exact**2).sum(axis=0)
     rows: List[ProbeRow] = []
-    for e, coupler in enumerate(description.couplers):
+    for e, coupler in enumerate(selected):
         if weight[e] < 1e-12:
             rows.append(ProbeRow(coupler, None, None, NOT_JUDGED))
             continue

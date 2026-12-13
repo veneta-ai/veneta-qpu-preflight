@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veneta-qpu-preflight"
-version = "0.2.1"
+version = "0.2.2"
 description = "Pre-flight checks before a QPU job: the plan against the reported calibration, a depth-one live probe of the couplers, and checks for jobs that wait in a long queue."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,7 +26,7 @@ classifiers = [
 # Minimum versions. The package reads circuits and backends through the public
 # Qiskit SDK 2.x interfaces (QuantumCircuit.data, QuantumCircuit.find_bit,
 # Target, InstructionProperties).
-dependencies = ["qiskit>=2.0", "numpy"]
+dependencies = ["qiskit>=2.0,<3", "numpy"]
 
 [project.optional-dependencies]
 # Only needed to obtain a backend object from IBM Quantum; this package itself

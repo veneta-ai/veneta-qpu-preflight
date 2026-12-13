@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 (2026-12-13)
+
+- The Qiskit requirement now has an upper bound: `qiskit>=2.0,<3`.
+
 ## 0.2.1 (2026-12-11)
 
 The date of a properties file can move while the entries a circuit uses

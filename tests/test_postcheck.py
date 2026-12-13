@@ -46,6 +46,36 @@ class PostCheck(unittest.TestCase):
         self.assertEqual(r.entries_compared, 4 * 3 + 5 * 5)
         self.assertIn("post-check: UNCHANGED", r.format_text())
 
+    def test_error_not_a_number_in_one_direction_is_a_change(self):
+        # the check keeps a value that is not a number over a number for the two directions
+        # of a coupler; the comparison does the same, whichever direction is listed first
+        for first in (False, True):
+            after = copy.deepcopy(syn.properties())
+            reverse = {"gate": "cz", "qubits": [2, 1], "name": "cz2_1",
+                       "parameters": [{"name": "gate_error", "unit": "", "value": float("nan"), "date": syn.LAST_UPDATE}]}
+            if first:
+                after["gates"].insert(0, reverse)
+            else:
+                after["gates"].append(reverse)
+            r = post_check(syn.properties(), after, syn.plan())
+            self.assertEqual(r.execution.verdict, FAIL)
+            self.assertEqual(r.verdict, CHANGED_FAIL)
+            self.assertEqual([(c.coupler, c.entry) for c in r.changes], [((1, 2), "cz gate_error")])
+            self.assertTrue(r.changes[0].new != r.changes[0].new)       # nan
+
+    def test_length_not_a_number_in_one_direction_is_ignored_as_in_the_check(self):
+        after = copy.deepcopy(syn.properties())
+        after["gates"].append({"gate": "cz", "qubits": [2, 1], "name": "cz2_1",
+                               "parameters": [{"name": "gate_length", "unit": "ns", "value": float("nan"),
+                                               "date": syn.LAST_UPDATE}]})
+        self.assertEqual(post_check(syn.properties(), after, syn.plan()).verdict, UNCHANGED)
+
+    def test_bad_times_name_the_argument(self):
+        with self.assertRaisesRegex(ValueError, "'submitted_at'"):
+            post_check(syn.properties(), syn.properties(), syn.plan(), submitted_at="yesterday")
+        with self.assertRaisesRegex(ValueError, "'executed_at'"):
+            post_check(syn.properties(), syn.properties(), syn.plan(), executed_at="later")
+
     def test_recalibrated_with_the_same_values_is_unchanged(self):
         r = post_check(syn.properties(), redated(syn.properties()), syn.plan())
         self.assertEqual(r.verdict, UNCHANGED)

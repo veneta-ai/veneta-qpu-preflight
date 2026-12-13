@@ -53,6 +53,13 @@ class Thresholds:
             older than this is reported (default 36, the same as
             ``max_calibration_age_hours``, and set separately).  ``None``
             switches the entry age check off; the ages are still listed.
+        future_date_tolerance_minutes: a date in the calibration (the date
+            of the file as a whole, or the date of an entry the plan uses)
+            more than this many minutes after the moment of the check is a
+            WARN: the clock of the check or the file is not what it should
+            be (default 5).  Within this tolerance a date after the check
+            gives no finding.  ``None`` switches this check off.  It does
+            not depend on the two age limits.
     """
 
     two_qubit_error_fail: float = 0.05
@@ -68,6 +75,7 @@ class Thresholds:
     queue_wait_warn_hours: float = 12.0
     queue_pending_jobs_warn: int = 100
     max_entry_age_hours: Optional[float] = 36.0
+    future_date_tolerance_minutes: Optional[float] = 5.0
 
     def two_qubit_fail_for(self, gate: str) -> float:
         """The fail limit that applies to ``gate``."""

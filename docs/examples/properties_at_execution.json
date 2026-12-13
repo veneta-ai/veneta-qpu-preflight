@@ -1,0 +1,601 @@
+{
+ "backend_name": "synthetic_device",
+ "backend_version": "0.0.0",
+ "last_update_date": "2030-01-02T06:00:00+00:00",
+ "qubits": [
+  [
+   {
+    "name": "T1",
+    "unit": "us",
+    "value": 180.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "T2",
+    "unit": "us",
+    "value": 120.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "readout_error",
+    "unit": "",
+    "value": 0.012,
+    "date": "2030-01-02T06:00:00+00:00"
+   }
+  ],
+  [
+   {
+    "name": "T1",
+    "unit": "us",
+    "value": 180.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "T2",
+    "unit": "us",
+    "value": 120.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "readout_error",
+    "unit": "",
+    "value": 0.012,
+    "date": "2030-01-02T06:00:00+00:00"
+   }
+  ],
+  [
+   {
+    "name": "T1",
+    "unit": "us",
+    "value": 180.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "T2",
+    "unit": "us",
+    "value": 120.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "readout_error",
+    "unit": "",
+    "value": 0.012,
+    "date": "2030-01-02T06:00:00+00:00"
+   }
+  ],
+  [
+   {
+    "name": "T1",
+    "unit": "us",
+    "value": 180.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "T2",
+    "unit": "us",
+    "value": 120.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "readout_error",
+    "unit": "",
+    "value": 0.012,
+    "date": "2030-01-02T06:00:00+00:00"
+   }
+  ],
+  [
+   {
+    "name": "T1",
+    "unit": "us",
+    "value": 180.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "T2",
+    "unit": "us",
+    "value": 120.0,
+    "date": "2030-01-02T06:00:00+00:00"
+   },
+   {
+    "name": "readout_error",
+    "unit": "",
+    "value": 0.12,
+    "date": "2030-01-02T06:00:00+00:00"
+   }
+  ]
+ ],
+ "gates": [
+  {
+   "gate": "sx",
+   "qubits": [
+    0
+   ],
+   "name": "sx0",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0002,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rz",
+   "qubits": [
+    0
+   ],
+   "name": "rz0",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rx",
+   "qubits": [
+    0
+   ],
+   "name": "rx0",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0003,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "sx",
+   "qubits": [
+    1
+   ],
+   "name": "sx1",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0002,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rz",
+   "qubits": [
+    1
+   ],
+   "name": "rz1",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rx",
+   "qubits": [
+    1
+   ],
+   "name": "rx1",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0003,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "sx",
+   "qubits": [
+    2
+   ],
+   "name": "sx2",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0002,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rz",
+   "qubits": [
+    2
+   ],
+   "name": "rz2",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rx",
+   "qubits": [
+    2
+   ],
+   "name": "rx2",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0003,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "sx",
+   "qubits": [
+    3
+   ],
+   "name": "sx3",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0002,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rz",
+   "qubits": [
+    3
+   ],
+   "name": "rz3",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rx",
+   "qubits": [
+    3
+   ],
+   "name": "rx3",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0003,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "sx",
+   "qubits": [
+    4
+   ],
+   "name": "sx4",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0002,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rz",
+   "qubits": [
+    4
+   ],
+   "name": "rz4",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 0.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rx",
+   "qubits": [
+    4
+   ],
+   "name": "rx4",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.0003,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 32.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "cz",
+   "qubits": [
+    0,
+    1
+   ],
+   "name": "cz0_1",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.031,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rzz",
+   "qubits": [
+    0,
+    1
+   ],
+   "name": "rzz0_1",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.006,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "cz",
+   "qubits": [
+    1,
+    2
+   ],
+   "name": "cz1_2",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.072,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rzz",
+   "qubits": [
+    1,
+    2
+   ],
+   "name": "rzz1_2",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.006,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "cz",
+   "qubits": [
+    2,
+    3
+   ],
+   "name": "cz2_3",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.004,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rzz",
+   "qubits": [
+    2,
+    3
+   ],
+   "name": "rzz2_3",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 1.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "cz",
+   "qubits": [
+    3,
+    4
+   ],
+   "name": "cz3_4",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.004,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  },
+  {
+   "gate": "rzz",
+   "qubits": [
+    3,
+    4
+   ],
+   "name": "rzz3_4",
+   "parameters": [
+    {
+     "name": "gate_error",
+     "unit": "",
+     "value": 0.006,
+     "date": "2030-01-02T06:00:00+00:00"
+    },
+    {
+     "name": "gate_length",
+     "unit": "ns",
+     "value": 68.0,
+     "date": "2030-01-02T06:00:00+00:00"
+    }
+   ]
+  }
+ ],
+ "general": []
+}

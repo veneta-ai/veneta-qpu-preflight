@@ -16,14 +16,239 @@ there are four more tools (see "When the queue is long"). Apart from
 `run_gated` (see "Probe and run in one session"), which submits through your
 own backend object and account, the package submits nothing.
 
+## Why use it
+
+A transpiled circuit runs on specific physical qubits and couplers, and the
+values reported for them change from one calibration to the next. This
+package looks at the plan you are about to submit and tells you, before you
+spend processor time:
+
+- which couplers and qubits of your circuit's layout are outside the error
+  limits you set (two-qubit gate error, readout error, single-qubit gate
+  error, T1 and T2, gate length);
+- whether the calibration data is old, as a whole and entry by entry for the
+  entries your plan actually uses;
+- whether the device changed between submission and execution, by comparing
+  the calibration read at submission with the one in force when the job ran
+  (the post-check);
+- whether the queue is long enough that the calibration you checked may not
+  be the one your job runs under;
+- whether the couplers you use respond as expected right now, through a
+  short measured check of only those couplers (the probe).
+
+It complements the transpiler and layout tools; it does not replace them.
+They choose a layout. Preflight checks the plan you are about to run, gives a
+reason for every finding, and leaves the decision to you.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph IN["Inputs"]
+        direction TB
+        CIRC["Transpiled circuits<br/>or a plan file"]
+        PROPS["backend.properties()<br/>or backend.target<br/>or a properties JSON file"]
+        THR["Thresholds<br/>ProbeThresholds"]
+        SAMP["Probe samples<br/>(optional)"]
+        QIN["Pending jobs<br/>(optional)"]
+        EXEC["Properties in force<br/>at execution (optional)"]
+    end
+
+    subgraph MOD["Modules"]
+        direction TB
+        PLAN["Plan extraction<br/>circuits.py, plan.py"]
+        CAL["Calibration<br/>calibration.py"]
+        CHECK["Check<br/>check.py"]
+        QUEUE["Queue check<br/>queue_check.py"]
+        PROBE["Probe and embedded probe<br/>probe.py, embedded.py"]
+        POST["Post-check<br/>postcheck.py"]
+    end
+
+    subgraph OUT["Outputs"]
+        direction TB
+        VERD["PASS, WARN or FAIL<br/>per part and for the plan,<br/>with a reason per finding"]
+        REP["Text report or JSON<br/>format_text(), to_dict(),<br/>--json, --out"]
+    end
+
+    CIRC --> PLAN
+    PROPS --> CAL
+    PLAN --> CHECK
+    CAL --> CHECK
+    THR --> CHECK
+    QIN --> QUEUE
+    QUEUE --> CHECK
+    CIRC --> PROBE
+    SAMP --> PROBE
+    THR --> PROBE
+    EXEC --> POST
+    CAL --> POST
+    PLAN --> POST
+    CHECK --> VERD
+    PROBE --> VERD
+    POST --> VERD
+    VERD --> REP
+```
+
+The check, the probe and the post-check each give their own verdict. They
+share the plan extraction and the calibration reader. The package builds
+circuits and reads results; it submits nothing and opens no connection of
+its own. A static version of this diagram is in
+[`docs/architecture.svg`](docs/architecture.svg).
+
+## How it works
+
+### Before submission: the calibration check
+
+```mermaid
+flowchart TD
+    A["Read the properties<br/>backend.properties(), backend.target or a JSON file"] --> B["Calibration<br/>gate errors, gate lengths, readout errors,<br/>T1, T2 and the date of each entry"]
+    C["Transpiled circuits or a plan file"] --> D["Parts of the plan<br/>couplers, qubits, measured qubits,<br/>declared control couplers"]
+    B --> E["Check every coupler and qubit a part uses<br/>against its limits"]
+    D --> E
+    E --> F["Check the age of the calibration<br/>and of each entry the plan uses"]
+    F --> G{"Worst finding"}
+    G -->|"any FAIL"| H["FAIL"]
+    G -->|"WARN, no FAIL"| I["WARN"]
+    G -->|"none"| J["PASS"]
+```
+
+The check reads what the device reports, compares every entry your plan uses
+with its limit and its age, and gives each part and the whole plan the worst
+verdict among its findings (a declared control coupler is listed as CONTROL
+and does not change the verdict).
+
+### With the probe: a measured check of your couplers
+
+```mermaid
+flowchart TD
+    A["Couplers of the plan<br/>or of a transpiled circuit"] --> B["build_probe_circuits<br/>20 depth-one circuits:<br/>every qubit in the plus state,<br/>one RZZ per coupler,<br/>one RX layer, measurement"]
+    B --> C["You run them with your own Sampler"]
+    A --> D["exact_correlators<br/>noiseless ZZ value per coupler and circuit,<br/>computed on your machine"]
+    C --> E["read_probe<br/>measured ZZ value per coupler and circuit"]
+    D --> F["Fit measured against exact per coupler:<br/>slope 1 = noiseless, slope 0 = no response"]
+    E --> F
+    F --> G{"A fault coupler, or pooled slope<br/>below its pass line?"}
+    G -->|"yes"| H["FAIL"]
+    G -->|"no"| I{"Reading older than<br/>its maximum age?"}
+    I -->|"yes"| J["WARN"]
+    I -->|"no"| K["PASS"]
+```
+
+The probe measures, at the moment it runs, whether the couplers your plan
+uses respond as a depth-one circuit predicts, and judges each coupler by the
+slope of measured against exact correlators.
+
+### When the queue is long: embedded probe and post-check
+
+```mermaid
+flowchart TD
+    A["queue_warning<br/>pending jobs, optional seconds per job"] -->|"WARN"| B["embed_probe<br/>probe circuits in front of your PUBs,<br/>one job"]
+    S["Properties read at submission"] --> P
+    B --> C["The job waits in the queue, then runs:<br/>probe and your circuits<br/>under the same calibration"]
+    C --> D["read_embedded<br/>probe verdict, age from the execution spans,<br/>your results untouched"]
+    C --> E["execution_window(job)<br/>start of the execution"]
+    E --> F["Properties in force at execution<br/>backend.properties(datetime=start)"]
+    F --> P["post_check<br/>what changed on your couplers and qubits,<br/>plan check on the execution-time calibration"]
+    P --> V["UNCHANGED, CHANGED-STILL-PASS,<br/>CHANGED-WARN or CHANGED-FAIL"]
+```
+
+When a job may wait for hours, the probe goes inside the job so that it runs
+under the same calibration as your circuits, and the post-check tells you
+afterwards whether the calibration in force at execution still passes your
+plan.
+
+## Quick start
+
+### Install from source
+
+```
+git clone https://github.com/veneta-ai/veneta-qpu-preflight.git
+cd veneta-qpu-preflight
+python -m pip install .
+```
+
+Requires Python 3.10 or later and Qiskit SDK 2.0 or later. `qiskit-ibm-runtime`
+is optional (`python -m pip install ".[ibm]"`); it is only needed to obtain a
+backend object, and this package opens no connection of its own.
+
+### Check a transpiled circuit from Python
+
+```python
+from qiskit import QuantumCircuit
+from qiskit.transpiler import generate_preset_pass_manager
+from veneta_qpu_preflight import check_circuits
+
+circuit = QuantumCircuit(3, name="ghz3")
+circuit.h(0)
+circuit.cx(0, 1)
+circuit.cx(1, 2)
+circuit.measure_all()
+
+# backend: an IBMBackend, or any object with .properties() or .target
+transpiled = generate_preset_pass_manager(optimization_level=1, backend=backend).run(circuit)
+result = check_circuits(backend, transpiled)   # reads backend.properties()
+print(result.format_text())                    # result.verdict is "PASS", "WARN" or "FAIL"
+```
+
+### The same check from the command line
+
+Save the properties and describe the plan as JSON (see "Usage 1" below), then:
+
+```
+veneta-qpu-preflight properties.json plan.json
+```
+
+The folder [`docs/examples`](docs/examples) holds synthetic files to try
+this. Every value in them is invented, and they are dated 2030-01-01, so pass
+`--now` to take the ages at a moment after that date. From that folder:
+
+```
+veneta-qpu-preflight properties.json plan.json --now 2030-01-02T16:00:00Z
+```
+
+```
+pre-flight: FAIL | backend synthetic_device | calibration 2030-01-01T00:00:00+00:00 (properties) | age 40.0 h
+  entry ages: 33 of 33 used entries dated | oldest cz gate_error of coupler (0, 1) dated 2030-01-01 00:00+00:00, 40.0 h old | median 40.0 h | 33 older than 36 h
+  WARN: the calibration is 40.0 h old (limit 36 h)
+  [FAIL] main | couplers 4 | qubits 5 | measured 5
+      FAIL: qubit 4: readout error 0.12 (fail limit 0.1)
+      CONTROL: coupler (2, 3): rzz gate_error 1 (fail limit 0.05) | declared reason: kept as a reference pair
+      WARN: coupler (0, 1): cz gate_error 0.031 (warning level 0.02)
+```
+
+Exit status: 0 for PASS or WARN, 2 for FAIL, 1 when the input cannot be read.
+`--json` prints the result as JSON and `--out result.json` writes it to a
+file. `--now` fixes the moment the ages are taken at; without it, the current
+time is used.
+
+The other example files work the same way:
+
+```
+veneta-qpu-preflight post-check properties.json properties_at_execution.json plan.json --executed-at 2030-01-02T07:00:00Z
+veneta-qpu-preflight probe probe_description.json probe_samples.json --measured-at 2030-01-02T04:00:00Z --now 2030-01-02T06:00:00Z
+veneta-qpu-preflight queue --pending-jobs 250
+```
+
+The probe samples in that folder come from a noiseless simulator, so the
+probe passes with a slope close to 1.
+
+### Which feature when
+
+| Your situation | What to run | Where it is described |
+|---|---|---|
+| A normal job | The calibration check: `check_circuits` or `check_properties`, or the command `veneta-qpu-preflight PROPERTIES PLAN` | "Usage 1", "Usage 2" |
+| A job that may wait in a long queue | `queue_warning` (or `pending_jobs=` on the check, or `--pending-jobs`); if it warns, `embed_probe` in the job and `read_embedded` on its result | "When the queue is long" |
+| A job where you want a measured check first | `build_probe_circuits`, run them with your Sampler, then `read_probe` (or `veneta-qpu-preflight probe`) | "Live probe" |
+| A job you want to check after it ran | `execution_window` and `post_check` (or `veneta-qpu-preflight post-check`) | "When the queue is long", part 2 |
+
 ## Three things that are easy to miss
 
-1. **Fractional RZZ errors are checked where the device reports them.** On a
+1. Fractional RZZ errors are checked where the device reports them. On a
    backend opened with fractional gates, every coupler carries an `rzz` entry
    next to its `cz` entry, and the two can differ. Both are checked on every
    coupler used. A coupler without an `rzz` entry, on a device that reports
    `rzz` elsewhere, is a FAIL.
-2. **The age of the calibration is checked.** A calibration older than the
+2. The age of the calibration is checked. A calibration older than the
    limit (36 h by default) is reported, and a calibration without a date is
    reported as not checked.
 
@@ -37,24 +262,18 @@ own backend object and account, the package submits nothing.
    limit, and older than the date of the file, is a WARN that names the
    entry, its date and its age. An entry without a date is counted as not
    dated and gives no finding.
-3. **There is one verdict for the whole execution plan, and a written
-   exception for control couplers.** A plan can have several parts (for
+
+   A date after the moment of the check, for the file or for an entry the
+   plan uses, has a negative age and would otherwise give no finding. It is
+   a WARN that names the date and how far it lies after the check, and asks
+   to check the clock or the file. A skew up to
+   `future_date_tolerance_minutes` (5 minutes by default) gives no finding.
+3. There is one verdict for the whole execution plan, and a written
+   exception for control couplers. A plan can have several parts (for
    example several circuits); the plan's verdict is the worst of them. A
    coupler that is kept on purpose, for example as a reference, can be
    declared with a written reason; its findings are then listed as CONTROL
    instead of FAIL, with the reason next to them.
-
-## Install from source
-
-```
-git clone https://github.com/veneta-ai/veneta-qpu-preflight.git
-cd veneta-qpu-preflight
-python -m pip install .
-```
-
-Requires Python 3.10 or later and Qiskit SDK 2.0 or later. `qiskit-ibm-runtime`
-is optional (`python -m pip install ".[ibm]"`); it is only needed to obtain a
-backend object, and this package opens no connection of its own.
 
 ## Usage 1: a properties file and a plan file
 
@@ -82,17 +301,8 @@ Run the check:
 veneta-qpu-preflight properties.json plan.json --out result.json
 ```
 
-Example output (invented values):
-
-```
-pre-flight: FAIL | backend fake_device | calibration 2030-01-01T00:00:00+00:00 (properties) | age 40.0 h
-  entry ages: 33 of 33 used entries dated | oldest cz gate_error of coupler (0, 1) dated 2030-01-01 00:00+00:00, 40.0 h old | median 40.0 h | 33 older than 36 h
-  WARN: the calibration is 40.0 h old (limit 36 h)
-  [FAIL] main | couplers 4 | qubits 5 | measured 5
-      FAIL: qubit 4: readout error 0.12 (fail limit 0.1)
-      CONTROL: coupler (2, 3): rzz gate_error 1 (fail limit 0.05) | declared reason: kept as a reference pair
-      WARN: coupler (0, 1): cz gate_error 0.031 (warning level 0.02)
-```
+The output for these files, with invented values (they are in
+[`docs/examples`](docs/examples)), is shown under "Quick start".
 
 Exit status: 0 for PASS or WARN, 2 for FAIL, 1 when the input cannot be read.
 `veneta-qpu-preflight --help` lists one option per threshold. The same check
@@ -158,8 +368,11 @@ command line).
 | Age of the calibration | `max_calibration_age_hours` | 36 h | WARN above; `None` switches it off |
 | Age of each entry the plan uses, from the entry's own date | `max_entry_age_hours` | 36 h | WARN above, when also older than the file's date; `None` switches it off |
 | | `stale_is_failure` | false | when true, FAIL instead of WARN (for both age checks) |
+| A date of the calibration, or of an entry the plan uses, after the moment of the check | `future_date_tolerance_minutes` | 5 minutes | WARN above; `None` switches it off |
 | Missing entry, or an entry that is not a number | | | FAIL (never read as zero) |
 | Declared control coupler | `control_couplers` | none | CONTROL instead of FAIL |
+| Expected wait in the queue, when `pending_jobs` and `seconds_per_job` are given | `queue_wait_warn_hours` | 12 h | WARN above |
+| Pending jobs, when `pending_jobs` is given without `seconds_per_job` | `queue_pending_jobs_warn` | 100 | WARN at or above |
 
 Gate names are parameters as well: `two_qubit_gates` (default `cz`, `rzz`),
 `single_qubit_gates` (default `sx`, `rx`), `gate_length_gate` (default `cz`)
@@ -228,11 +441,13 @@ whatever the number of couplers.
 | Pass line of the slope pooled over all couplers | `pooled_slope_pass` | 0.75 |
 | Largest light cone computed | `max_cone_qubits` | 12 qubits; can be raised to 20 at most |
 | Maximum age of a reading | `max_age_hours` | 12 h; `None` switches it off |
+| A reading dated after the moment of the check | `future_date_tolerance_minutes` | 5 minutes; `None` switches it off |
 
 These are our defaults; change them as needed (`ProbeThresholds(...)` and the
 arguments of the functions). The verdict is FAIL when a coupler is a fault or
 the pooled slope is below its pass line; otherwise WARN when the reading is
-older than its maximum age; otherwise PASS. The age is checked when you give
+older than its maximum age, or dated after the moment of the check by more
+than the tolerance; otherwise PASS. The age is checked when you give
 the time the probe ran (`measured_at`); without it, it is not checked.
 
 Limits of the probe:
@@ -551,8 +766,9 @@ Limits:
 - Only the listed single-qubit gates are checked.
 - A coupler is treated as undirected; where a source lists both directions,
   the larger error is used.
-- Developed and tested with Qiskit SDK 2.6.2 on Python 3.12. Other 2.x
-  releases are expected to work and were not run.
+- The test suite of this release passed with Qiskit SDK 2.5.2, 2.6.2 and
+  2.6.3, each on Python 3.12. Other 2.x releases are expected to work and
+  were not run.
 
 ## Support
 

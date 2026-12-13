@@ -26,7 +26,7 @@ classifiers = [
 # Minimum versions. The package reads circuits and backends through the public
 # Qiskit SDK 2.x interfaces (QuantumCircuit.data, QuantumCircuit.find_bit,
 # Target, InstructionProperties).
-dependencies = ["qiskit>=2.0", "numpy"]
+dependencies = ["qiskit>=2.0,<3", "numpy"]
 
 [project.optional-dependencies]
 # Only needed to obtain a backend object from IBM Quantum; this package itself

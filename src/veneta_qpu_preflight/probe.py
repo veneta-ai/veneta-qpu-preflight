@@ -37,7 +37,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-from .calibration import Coupler, coupler_key, parse_time
+from .calibration import Coupler, coupler_key, describe_hours, parse_time
 
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
 OK, FAULT, NOT_JUDGED = "ok", "fault", "not judged"
@@ -88,6 +88,10 @@ class ProbeThresholds:
             WARN with the reason "probe older than ..." (default 12).  The
             age is checked when the reading carries the time the probe ran.
             ``None`` switches the age check off.
+        future_date_tolerance_minutes: a reading whose ``measured_at`` lies
+            more than this many minutes after the moment of the check cannot
+            give PASS; it is a WARN that asks to check the clock or the time
+            given (default 5).  ``None`` switches this check off.
     """
 
     fault_slope: float = 0.6
@@ -95,6 +99,7 @@ class ProbeThresholds:
     not_judged_standard_error: float = 0.1
     pooled_slope_pass: float = 0.75
     max_age_hours: Optional[float] = DEFAULT_PROBE_MAX_AGE_HOURS
+    future_date_tolerance_minutes: Optional[float] = 5.0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -566,6 +571,12 @@ class ProbeResult:
         return age is not None and limit is not None and age > limit
 
     @property
+    def future_dated(self) -> bool:
+        """True when ``measured_at`` lies after the check by more than the tolerance."""
+        age, tolerance = self.age_hours, self.thresholds.future_date_tolerance_minutes
+        return age is not None and tolerance is not None and -age * 60.0 > max(0.0, float(tolerance))
+
+    @property
     def response_passed(self) -> bool:
         """No coupler is a fault and the pooled slope reaches its line."""
         return not self.faults and self.pooled_slope >= self.thresholds.pooled_slope_pass
@@ -573,11 +584,11 @@ class ProbeResult:
     @property
     def verdict(self) -> str:
         """FAIL when a coupler is a fault or the pooled slope is below its
-        line; otherwise WARN when the reading is older than its maximum age;
-        otherwise PASS."""
+        line; otherwise WARN when the reading is older than its maximum age
+        or dated after the check by more than the tolerance; otherwise PASS."""
         if not self.response_passed:
             return FAIL
-        return WARN if self.expired else PASS
+        return WARN if self.expired or self.future_dated else PASS
 
     @property
     def reasons(self) -> List[str]:
@@ -589,7 +600,13 @@ class ProbeResult:
             out.append("pooled slope %.3f is below its pass line %g" % (self.pooled_slope, self.thresholds.pooled_slope_pass))
         if self.expired:
             out.append("probe older than %g h (%.1f h)" % (self.thresholds.max_age_hours, self.age_hours))
+        if self.future_dated:
+            out.append(self._future_reason())
         return out
+
+    def _future_reason(self) -> str:
+        return "probe dated %s, %s after the time of the check (%s); check the clock or the time given" % (
+            self.measured_at.isoformat(), describe_hours(-self.age_hours), self.checked_at.isoformat())
 
     @property
     def passed(self) -> bool:
@@ -647,6 +664,8 @@ class ProbeResult:
             lines.append("      ran at %s | age %s (limit %s)" % (self.measured_at.isoformat(), age, limit))
         if self.expired:
             lines.append("      WARN: probe older than %g h" % self.thresholds.max_age_hours)
+        if self.future_dated:
+            lines.append("      WARN: " + self._future_reason())
         for label, rows in (("FAULT", self.faults), ("NOT JUDGED", self.not_judged)):
             for r in rows:
                 if r.slope is None:
@@ -685,7 +704,9 @@ def read_probe(
             8601 string; naive values are UTC), for example the start of the
             job's execution span.  With it, a reading older than
             ``thresholds.max_age_hours`` (default 12 h) is a WARN, never a
-            PASS.  Without it the age is not checked.
+            PASS.  A ``measured_at`` after ``now`` by more than
+            ``thresholds.future_date_tolerance_minutes`` (default 5) is a
+            WARN as well.  Without it the age is not checked.
         now: the moment the age is taken at; the current time when omitted.
         couplers: optional; a subset of the probed couplers.  The rows and
             the pooled slope are then those of this subset only, for example

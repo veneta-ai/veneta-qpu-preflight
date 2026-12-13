@@ -1,0 +1,40 @@
+{
+ "parts": {
+  "main": {
+   "couplers": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     3
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "measured_qubits": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "control_couplers": [
+    {
+     "coupler": [
+      2,
+      3
+     ],
+     "reason": "kept as a reference pair"
+    }
+   ]
+  }
+ }
+}

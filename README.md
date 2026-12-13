@@ -752,7 +752,12 @@ Limits:
   qiskit-ibm-runtime (a fake backend, a real `Session` and `SamplerV2` on
   the qiskit-aer simulator), with qiskit-ibm-runtime 0.49.0 and 0.52.1. The
   local-mode tests are skipped when qiskit-aer is not installed.
-- First run on a processor: [[HARDWARE-RUN]]
+- On IBM Quantum hardware (December 2026, qiskit-ibm-runtime 0.51.0), the
+  function was run three times, each in its own IBM Runtime `Session`. Each
+  time it completed the whole sequence: the pre-flight check, the probe job,
+  the probe verdict, a fresh calibration read confirming that nothing had
+  changed since the probe, and the main job submitted in the same `Session`,
+  which was then closed.
 
 ## Limits of the calibration check
 

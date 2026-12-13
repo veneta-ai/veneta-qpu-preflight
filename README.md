@@ -695,7 +695,7 @@ the main job ID (or `None`). The status is one of:
 | `REFUSED-PREFLIGHT` | the plan check before the session did not pass; no session was opened |
 | `PROBE-FAILED` | the probe ran and its verdict, or that of a part, is not PASS |
 | `PROBE-UNREADABLE` | the probe job failed or timed out, or its samples could not be read |
-| `CALIBRATION-CHANGED` | the calibration changed after the probe, or could not be read again |
+| `CALIBRATION-CHANGED` | the calibration, or only its date, changed after the probe, or it could not be read again |
 | `REFUSED-RECHECK` | the calibration did not change, but the plan check on it does not pass |
 
 The main PUBs are never submitted when the probe fails or cannot be read.
@@ -721,7 +721,9 @@ Details:
   without an age check, and the calibration read right after the probe is
   recorded as the one in force. `require_execution_spans=True` treats such a
   probe as unreadable instead.
-- A new calibration date with the same values counts as a change.
+- A new calibration date with the same values counts as a change. The
+  reason then says that the calibration date changed after the probe while
+  the values the check reads were unchanged.
 - A light cone too large for the exact computation, or a plan without
   couplers, is refused before anything is submitted.
 
@@ -747,8 +749,10 @@ Limits:
   the main job will run. The probe has depth one and does not see errors that
   build up in deeper circuits.
 - The function was tested with mocks and with the local testing mode of
-  qiskit-ibm-runtime 0.49 (a fake backend on a simulator), not on a
-  processor.
+  qiskit-ibm-runtime (a fake backend, a real `Session` and `SamplerV2` on
+  the qiskit-aer simulator), with qiskit-ibm-runtime 0.49.0 and 0.52.1. The
+  local-mode tests are skipped when qiskit-aer is not installed.
+- First run on a processor: [[HARDWARE-RUN]]
 
 ## Limits of the calibration check
 

@@ -20,6 +20,15 @@ Probe, then run, in one session.
 - `read_probe` takes `couplers`, a subset of the probed couplers; the rows
   and the pooled slope are then those of the subset. Without it the result is
   unchanged.
+- When only the calibration date changed after the probe, the reason of a
+  `CALIBRATION-CHANGED` record says that the date changed while the values
+  the check reads were unchanged, and how many entries compared carry a new
+  date. When values changed, it gives how many entries compared changed.
+  The status and the decision are the same as before.
+- The local-mode tests of `run_gated` are skipped when qiskit-aer is not
+  installed; without it the local testing mode falls back to a simulator
+  too small for the fake backend.
+- Includes the changes of 0.2.3.
 
 ## 0.2.3 (2026-12-13)
 

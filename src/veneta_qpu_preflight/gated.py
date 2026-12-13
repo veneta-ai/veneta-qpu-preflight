@@ -361,6 +361,21 @@ def _cancel_if_pending(job: Any) -> None:
 # --------------------------------------------------------------- the runner
 
 
+def _changed_reason(check: PostCheckResult, at_probe: Optional[_dt.datetime], now: Optional[_dt.datetime]) -> str:
+    """Why the calibration counts as changed after the probe."""
+    def when(t: Optional[_dt.datetime]) -> str:
+        return "not dated" if t is None else t.isoformat()
+
+    if check.verdict == UNCHANGED:
+        return (
+            "the calibration date changed after the probe (dated %s, now %s) while the values the check reads on "
+            "the plan's qubits and couplers were unchanged (%d of the %d entries compared carry a new date)"
+            % (when(at_probe), when(now), check.redated, check.entries_compared)
+        )
+    return "the calibration changed after the probe (%s; %d of the %d entries compared changed; dated %s, now %s)" % (
+        check.verdict, len(check.changes), check.entries_compared, when(at_probe), when(now))
+
+
 def run_gated(
     backend: Any,
     plan: Any,
@@ -551,11 +566,7 @@ def run_gated(
                            executed_at=times["recheck"], **check_args)
         record.calibration_check = check
         if check.verdict != UNCHANGED or cal_probe.last_update != cal_now.last_update:
-            return stop(CALIBRATION_CHANGED, "the calibration changed after the probe (%s; dated %s, now %s)" % (
-                check.verdict,
-                "not dated" if cal_probe.last_update is None else cal_probe.last_update.isoformat(),
-                "not dated" if cal_now.last_update is None else cal_now.last_update.isoformat(),
-            ))
+            return stop(CALIBRATION_CHANGED, _changed_reason(check, cal_probe.last_update, cal_now.last_update))
         if not _accepted(check.execution.verdict, allow_warn):
             return stop(REFUSED_RECHECK, "the plan check on the calibration before the main PUBs is %s" % check.execution.verdict)
 

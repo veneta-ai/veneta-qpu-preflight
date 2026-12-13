@@ -46,6 +46,7 @@ except ImportError:  # pragma: no cover
 try:
     from qiskit import transpile
     from qiskit_ibm_runtime.fake_provider import FakeFez
+    import qiskit_aer  # noqa: F401  (without it local mode falls back to a simulator of at most 24 qubits)
 
     HAVE_LOCAL_MODE = True
 except ImportError:  # pragma: no cover
@@ -357,11 +358,18 @@ class Gated(unittest.TestCase):
         self.assertEqual((len(world.session.submitted), world.session.closed), (1, 1))
         self.assertEqual(r.calibration_check.verdict, "CHANGED-STILL-PASS")
         self.assertEqual([c.subject() for c in r.calibration_check.changes], ["coupler (3, 4)"])
+        self.assertRegex(r.reasons[0], r"^the calibration changed after the probe \(CHANGED-STILL-PASS; 1 of the 37 "
+                                       r"entries compared changed; dated 2030-01-01T00:00:00\+00:00, now 2030-01-01T06:01:00\+00:00\)$")
         # a new date alone counts as a change too: the device was recalibrated after the probe
         world = World()
         r = world.run(Backend(base, base, redated(base, "2030-01-01T06:01:00+00:00")))
         self.assertEqual((r.status, r.calibration_check.verdict, len(world.session.submitted)),
                          (CALIBRATION_CHANGED, "UNCHANGED", 1))
+        n = r.calibration_check.entries_compared
+        self.assertEqual(r.reasons[0], "the calibration date changed after the probe (dated 2030-01-01T00:00:00+00:00, "
+                         "now 2030-01-01T06:01:00+00:00) while the values the check reads on the plan's qubits and "
+                         "couplers were unchanged (0 of the %d entries compared carry a new date)" % n)
+        self.assertNotIn("changed after the probe (UNCHANGED", r.format_text())
 
     def test_recalibration_between_the_check_and_the_probe_is_checked_again(self):
         base = syn.properties()

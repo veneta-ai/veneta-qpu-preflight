@@ -9,9 +9,10 @@ For every part of the plan the check lists findings at three levels:
 * CONTROL: the same, on a coupler the plan declares as kept on purpose with
   a written reason; it is listed and does not fail the part;
 * WARN: a value at or above its warning level, a short T1 or T2, an
-  unusually long two-qubit gate, a calibration older than the limit, or an
+  unusually long two-qubit gate, a calibration older than the limit, an
   entry the part uses whose own date is older than the limit and older than
-  the date of the calibration as a whole.
+  the date of the calibration as a whole, or a date (of the calibration or of
+  a used entry) after the moment of the check by more than the tolerance.
 
 A part's verdict is FAIL when it has a FAIL finding, else WARN when it has a
 WARN finding, else PASS.  The plan's verdict is the worst of its parts and of
@@ -28,7 +29,7 @@ import statistics
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .calibration import Calibration, Coupler, parse_time
+from .calibration import Calibration, Coupler, describe_hours, hours_after, parse_time
 from .plan import Part
 from .queue_check import QueueCheck, queue_warning
 from .thresholds import (
@@ -446,6 +447,7 @@ def _check_part(
                     Finding(WARN, "%s %.0f us (warning level %g us)" % (label, table[q], th.coherence_warn_us), qubit=q)
                 )
     findings.extend(_entry_age_findings(cal, part, th, used, checked_at))
+    findings.extend(_entry_future_findings(cal, th, used, checked_at))
     result = PartResult(
         name=part.name,
         couplers_used=len(part.couplers),
@@ -494,6 +496,48 @@ def _entry_age_findings(
         out.append(
             Finding(level, reason, coupler=coupler, qubit=qubit, control_reason=control_reason if level == CONTROL else None)
         )
+    return out
+
+
+def _ahead_limit_hours(th: Thresholds) -> Optional[float]:
+    if th.future_date_tolerance_minutes is None:
+        return None
+    return max(0.0, float(th.future_date_tolerance_minutes)) / 60.0
+
+
+def _future_reason(what: str, date: _dt.datetime, checked_at: _dt.datetime) -> str:
+    return "%s dated %s, %s after the time of the check (%s); check the clock or the file" % (
+        what, _show_date(date), describe_hours(hours_after(date, checked_at)), _show_date(checked_at))
+
+
+def _file_is_ahead(cal: Calibration, th: Thresholds, checked_at: _dt.datetime) -> bool:
+    limit = _ahead_limit_hours(th)
+    return (
+        limit is not None
+        and cal.last_update is not None
+        and hours_after(cal.last_update, checked_at) > limit
+    )
+
+
+def _entry_future_findings(
+    cal: Calibration, th: Thresholds, used: Sequence[_UsedEntry], checked_at: _dt.datetime
+) -> List[Finding]:
+    """A WARN for every used entry dated after the check by more than the tolerance.
+
+    An entry dated at or before a calibration date that is itself ahead of
+    the check is left to the finding about the calibration as a whole.
+    """
+    limit = _ahead_limit_hours(th)
+    if limit is None:
+        return []
+    file_ahead = _file_is_ahead(cal, th, checked_at)
+    out: List[Finding] = []
+    for entry, coupler, qubit, date in used:
+        if date is None or hours_after(date, checked_at) <= limit:
+            continue
+        if file_ahead and date <= cal.last_update:
+            continue
+        out.append(Finding(WARN, _future_reason(entry, date, checked_at), coupler=coupler, qubit=qubit))
     return out
 
 
@@ -554,6 +598,13 @@ def check_plan(
     ``stale_is_failure``).  An entry without a date is counted as not dated
     and gives no finding.
 
+    A date after ``now`` by more than
+    ``thresholds.future_date_tolerance_minutes`` (default 5) is a WARN, for
+    the calibration as a whole and for every entry the plan uses: the age
+    of such a date is negative and says nothing.  The reason names the date
+    and how far it lies after the check, and asks to check the clock or the
+    file.
+
     A missing entry is a FAIL, never a zero.  If the calibration reports none
     of the listed gates, the couplers or qubits cannot be checked and that is
     a FAIL as well.
@@ -591,6 +642,8 @@ def check_plan(
                     "the calibration is %.1f h old (limit %g h)" % (age, th.max_calibration_age_hours),
                 )
             )
+    if _file_is_ahead(calibration, th, checked_at):
+        cal_findings.append(Finding(WARN, _future_reason("the calibration is", calibration.last_update, checked_at)))
     queue: Optional[QueueCheck] = None
     if pending_jobs is not None:
         queue = queue_warning(

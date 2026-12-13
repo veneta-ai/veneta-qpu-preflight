@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.3 (2026-12-13)
+
+- A date after the moment of the check is now a WARN. Before, the date of a
+  properties file, the date of an entry the plan uses, or the time a probe
+  ran (`measured_at`) could lie in the future, give a negative age and no
+  finding. The reason names the date, how far it lies after the check and
+  the moment of the check, and asks to check the clock or the file (or the
+  time given, for a probe). A skew up to 5 minutes gives no finding: the new
+  threshold `future_date_tolerance_minutes` (on `Thresholds` and on
+  `ProbeThresholds`, `None` switches it off) sets it, and the command line
+  has `--future-date-tolerance-minutes` on the check, the post-check and the
+  probe. An entry dated at or before a file date that is itself ahead of
+  the check is left to the finding about the file. This check does not
+  depend on the age limits and is never a FAIL. `ProbeResult.future_dated`
+  says whether a reading is dated after the check.
+- `post_check`: where a properties file lists both directions of a coupler
+  and one of them has a gate error that is not a number, the comparison
+  now keeps that entry, as the plan check does. Before, the result depended
+  on the order of the two directions in the file, and the verdict could be
+  UNCHANGED while the plan check on the execution-time properties was FAIL.
+- `post_check`: a `submitted_at` that cannot be read now raises an error
+  that names `submitted_at`; before, the error named `now`.
+- README: the Qiskit SDK versions the test suite passed with (2.5.2, 2.6.2
+  and 2.6.3, on Python 3.12). The requirement stays `qiskit>=2.0,<3`.
+
 ## 0.2.2 (2026-12-13)
 
 - The Qiskit requirement now has an upper bound: `qiskit>=2.0,<3`.

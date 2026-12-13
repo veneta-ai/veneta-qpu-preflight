@@ -261,6 +261,12 @@ probe passes with a slope close to 1.
    limit, and older than the date of the file, is a WARN that names the
    entry, its date and its age. An entry without a date is counted as not
    dated and gives no finding.
+
+   A date after the moment of the check, for the file or for an entry the
+   plan uses, has a negative age and would otherwise give no finding. It is
+   a WARN that names the date and how far it lies after the check, and asks
+   to check the clock or the file. A skew up to
+   `future_date_tolerance_minutes` (5 minutes by default) gives no finding.
 3. There is one verdict for the whole execution plan, and a written
    exception for control couplers. A plan can have several parts (for
    example several circuits); the plan's verdict is the worst of them. A
@@ -361,6 +367,7 @@ command line).
 | Age of the calibration | `max_calibration_age_hours` | 36 h | WARN above; `None` switches it off |
 | Age of each entry the plan uses, from the entry's own date | `max_entry_age_hours` | 36 h | WARN above, when also older than the file's date; `None` switches it off |
 | | `stale_is_failure` | false | when true, FAIL instead of WARN (for both age checks) |
+| A date of the calibration, or of an entry the plan uses, after the moment of the check | `future_date_tolerance_minutes` | 5 minutes | WARN above; `None` switches it off |
 | Missing entry, or an entry that is not a number | | | FAIL (never read as zero) |
 | Declared control coupler | `control_couplers` | none | CONTROL instead of FAIL |
 | Expected wait in the queue, when `pending_jobs` and `seconds_per_job` are given | `queue_wait_warn_hours` | 12 h | WARN above |
@@ -433,11 +440,13 @@ whatever the number of couplers.
 | Pass line of the slope pooled over all couplers | `pooled_slope_pass` | 0.75 |
 | Largest light cone computed | `max_cone_qubits` | 12 qubits; can be raised to 20 at most |
 | Maximum age of a reading | `max_age_hours` | 12 h; `None` switches it off |
+| A reading dated after the moment of the check | `future_date_tolerance_minutes` | 5 minutes; `None` switches it off |
 
 These are our defaults; change them as needed (`ProbeThresholds(...)` and the
 arguments of the functions). The verdict is FAIL when a coupler is a fault or
 the pooled slope is below its pass line; otherwise WARN when the reading is
-older than its maximum age; otherwise PASS. The age is checked when you give
+older than its maximum age, or dated after the moment of the check by more
+than the tolerance; otherwise PASS. The age is checked when you give
 the time the probe ran (`measured_at`); without it, it is not checked.
 
 Limits of the probe:
@@ -644,8 +653,9 @@ PASS or WARN, 2 for FAIL, 1 when the input cannot be read.
 - Only the listed single-qubit gates are checked.
 - A coupler is treated as undirected; where a source lists both directions,
   the larger error is used.
-- Developed and tested with Qiskit SDK 2.6.2 on Python 3.12. Other 2.x
-  releases are expected to work and were not run.
+- The test suite of this release passed with Qiskit SDK 2.5.2, 2.6.2 and
+  2.6.3, each on Python 3.12. Other 2.x releases are expected to work and
+  were not run.
 
 ## Support
 

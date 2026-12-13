@@ -232,7 +232,7 @@ class EmbeddedResult:
 
     @property
     def verdict(self) -> str:
-        """The probe's verdict: PASS, WARN (reading too old) or FAIL."""
+        """The probe's verdict: PASS, WARN (reading too old, or dated after the check) or FAIL."""
         return self.probe.verdict
 
     @property

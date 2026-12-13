@@ -99,6 +99,11 @@ def _add_threshold_args(p: argparse.ArgumentParser) -> None:
         help="age limit of each calibration entry the plan uses, from the entry's own date; "
         "default %(default)s; 'none' switches the entry age check off",
     )
+    p.add_argument(
+        "--future-date-tolerance-minutes", type=_age, default=_D.future_date_tolerance_minutes,
+        help="a calibration or entry date more than this many minutes after the check is a WARN; "
+        "default %(default)s; 'none' switches it off",
+    )
     p.add_argument("--stale-is-failure", action="store_true",
                    help="a calibration or a used entry older than its limit is a FAIL, not a WARN")
     p.add_argument("--two-qubit-gates", type=_names, default=list(DEFAULT_TWO_QUBIT_GATES), help="default cz,rzz")
@@ -143,6 +148,9 @@ def _probe_parser() -> argparse.ArgumentParser:
     p.add_argument("--now", help="moment the age is taken at (ISO 8601; default: the current time)")
     p.add_argument("--probe-max-age-hours", type=_age, default=t.max_age_hours,
                    help="a reading older than this is a WARN, never a PASS; default %(default)s; 'none' switches it off")
+    p.add_argument("--future-date-tolerance-minutes", type=_age, default=t.future_date_tolerance_minutes,
+                   help="a --measured-at more than this many minutes after --now is a WARN; default %(default)s; "
+                   "'none' switches it off")
     p.add_argument("--fault-slope", type=float, default=t.fault_slope, help="default %(default)s")
     p.add_argument("--fault-sigmas", type=float, default=t.fault_sigmas, help="default %(default)s")
     p.add_argument("--not-judged-standard-error", type=float, default=t.not_judged_standard_error, help="default %(default)s")
@@ -185,6 +193,7 @@ def _thresholds(args: argparse.Namespace) -> Thresholds:
         queue_wait_warn_hours=args.queue_wait_warn_hours,
         queue_pending_jobs_warn=args.queue_pending_jobs_warn,
         max_entry_age_hours=args.max_entry_age_hours,
+        future_date_tolerance_minutes=args.future_date_tolerance_minutes,
     )
 
 
@@ -250,6 +259,7 @@ def _main_probe(argv: Sequence[str]) -> int:
         not_judged_standard_error=args.not_judged_standard_error,
         pooled_slope_pass=args.pooled_slope_pass,
         max_age_hours=args.probe_max_age_hours,
+        future_date_tolerance_minutes=args.future_date_tolerance_minutes,
     )
     try:
         description = _load_json(args.description)

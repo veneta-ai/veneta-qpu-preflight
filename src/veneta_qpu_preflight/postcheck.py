@@ -81,6 +81,19 @@ def _same(a: Optional[float], b: Optional[float]) -> bool:
     return a == b
 
 
+def _replaces(old: Optional[float], new: Optional[float], *, nan_wins: bool) -> bool:
+    """True when ``new`` takes the place of ``old`` for the other direction of a coupler."""
+    if new is None:
+        return False
+    if old is None:
+        return True
+    if math.isnan(old):
+        return not nan_wins
+    if math.isnan(new):
+        return nan_wins
+    return new > old
+
+
 # key: ("coupler", (a, b), "cz gate_error") or ("qubit", q, "readout_error")
 _Key = Tuple[str, Any, str]
 
@@ -121,8 +134,9 @@ def _entries(
                 value = float("nan")
             entry = (value, _date(param.get("date")))
             old = out.get(k)
-            # where both directions are listed, keep the larger value (as the check does)
-            if old is None or (value is not None and (old[0] is None or value > old[0])):
+            # where both directions are listed, keep what the check keeps: the larger
+            # value, and for an error a value that is not a number wins
+            if old is None or _replaces(old[0], value, nan_wins=pname == "gate_error"):
                 out[k] = entry
     for index, items in enumerate(properties.get("qubits", [])):
         if index not in qubits:
@@ -333,6 +347,8 @@ def post_check(
         required_gates=required_gates,
         gate_length_gate=gate_length_gate,
     )
+    if submitted_at is not None and parse_time(submitted_at) is None:
+        raise ValueError("'submitted_at' is not a datetime or an ISO 8601 string: %r" % (submitted_at,))
     when_submitted = submitted_at if submitted_at is not None else cal_before.last_update
     ran_at = parse_time(executed_at)
     if executed_at is not None and ran_at is None:

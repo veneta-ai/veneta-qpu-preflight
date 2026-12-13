@@ -83,6 +83,18 @@ def parse_time(value: Any) -> Optional[_dt.datetime]:
     return t
 
 
+def describe_hours(hours: float) -> str:
+    """A span of time for a message: minutes below 90 minutes, else hours."""
+    if abs(hours) * 60.0 < 90.0:
+        return "%.0f min" % (hours * 60.0)
+    return "%.1f h" % hours
+
+
+def hours_after(date: _dt.datetime, moment: _dt.datetime) -> float:
+    """How many hours ``date`` lies after ``moment`` (negative when before)."""
+    return (date - moment).total_seconds() / 3600.0
+
+
 @dataclass
 class Calibration:
     """Reported calibration values, indexed by physical qubit and coupler.

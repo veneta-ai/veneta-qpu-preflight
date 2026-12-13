@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 954 510" width="954" height="510" role="img" aria-labelledby="title desc">
+<title id="title">veneta-qpu-preflight architecture</title>
+<desc id="desc">Inputs (transpiled circuits or a plan file, backend properties or target, thresholds, optional pending jobs, optional probe samples, optional execution-time properties) flow into the modules plan extraction, calibration, check, queue check, probe and post-check, which give a PASS, WARN or FAIL verdict per part and for the plan with reasons, as a text or JSON report.</desc>
+<style>
+.bg { fill: #ffffff; }
+.in { fill: #f6f8fa; stroke: #57606a; stroke-width: 1.2; }
+.mod { fill: #ddf4ff; stroke: #0969da; stroke-width: 1.2; }
+.out { fill: #dafbe1; stroke: #1a7f37; stroke-width: 1.2; }
+.t { fill: #1f2328; font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+.m { fill: #1f2328; font: 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.h { fill: #57606a; font: 600 12px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; paint-order: stroke; stroke: #ffffff; stroke-width: 5px; }
+.edge { fill: none; stroke: #57606a; stroke-width: 1.4; }
+.arrowhead { fill: #57606a; }
+@media (prefers-color-scheme: dark) {
+  .bg { fill: #0d1117; }
+  .in { fill: #161b22; stroke: #8b949e; }
+  .mod { fill: #0c2d6b; stroke: #58a6ff; }
+  .out { fill: #0f3d1f; stroke: #3fb950; }
+  .t, .m { fill: #e6edf3; }
+  .h { fill: #8b949e; stroke: #0d1117; }
+  .edge { stroke: #8b949e; }
+  .arrowhead { fill: #8b949e; }
+}
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="bg" x="0" y="0" width="954" height="510"/>
+<rect class="in" x="12" y="34" width="145" height="60" rx="6"/>
+<text class="t" x="84.5" y="60.5" text-anchor="middle">Transpiled circuits</text>
+<text class="t" x="84.5" y="76.5" text-anchor="middle">or a plan file</text>
+<rect class="in" x="169" y="34" width="145" height="60" rx="6"/>
+<text class="t" x="241.5" y="60.5" text-anchor="middle">Backend properties,</text>
+<text class="t" x="241.5" y="76.5" text-anchor="middle">target or JSON file</text>
+<rect class="in" x="326" y="34" width="145" height="60" rx="6"/>
+<text class="t" x="398.5" y="60.5" text-anchor="middle">Thresholds,</text>
+<text class="m" x="398.5" y="76.5" text-anchor="middle">ProbeThresholds</text>
+<rect class="in" x="483" y="34" width="145" height="60" rx="6"/>
+<text class="t" x="555.5" y="60.5" text-anchor="middle">Pending jobs</text>
+<text class="t" x="555.5" y="76.5" text-anchor="middle">(optional)</text>
+<rect class="in" x="640" y="34" width="145" height="60" rx="6"/>
+<text class="t" x="712.5" y="60.5" text-anchor="middle">Probe samples</text>
+<text class="t" x="712.5" y="76.5" text-anchor="middle">(optional)</text>
+<rect class="in" x="797" y="34" width="145" height="60" rx="6"/>
+<text class="t" x="869.5" y="60.5" text-anchor="middle">Properties at</text>
+<text class="t" x="869.5" y="76.5" text-anchor="middle">execution (optional)</text>
+<rect class="mod" x="12" y="140" width="145" height="60" rx="6"/>
+<text class="t" x="84.5" y="166.5" text-anchor="middle">Plan extraction</text>
+<text class="m" x="84.5" y="182.5" text-anchor="middle">circuits.py, plan.py</text>
+<rect class="mod" x="169" y="140" width="145" height="60" rx="6"/>
+<text class="t" x="241.5" y="166.5" text-anchor="middle">Calibration</text>
+<text class="m" x="241.5" y="182.5" text-anchor="middle">calibration.py</text>
+<rect class="mod" x="483" y="140" width="145" height="60" rx="6"/>
+<text class="t" x="555.5" y="166.5" text-anchor="middle">Queue check</text>
+<text class="m" x="555.5" y="182.5" text-anchor="middle">queue_check.py</text>
+<rect class="mod" x="640" y="140" width="145" height="60" rx="6"/>
+<text class="t" x="712.5" y="158.5" text-anchor="middle">Probe</text>
+<text class="m" x="712.5" y="174.5" text-anchor="middle">probe.py</text>
+<text class="m" x="712.5" y="190.5" text-anchor="middle">embedded.py</text>
+<rect class="mod" x="797" y="140" width="145" height="60" rx="6"/>
+<text class="t" x="869.5" y="166.5" text-anchor="middle">Post-check</text>
+<text class="m" x="869.5" y="182.5" text-anchor="middle">postcheck.py</text>
+<rect class="mod" x="12" y="250" width="459" height="56" rx="6"/>
+<text class="t" x="241.5" y="274.5" text-anchor="middle">Check: every coupler and qubit the plan uses, against limits and ages</text>
+<text class="m" x="241.5" y="290.5" text-anchor="middle">check.py</text>
+<rect class="out" x="12" y="356" width="930" height="60" rx="6"/>
+<text class="t" x="477.0" y="382.5" text-anchor="middle">PASS, WARN or FAIL per part and for the plan, with a reason for every finding</text>
+<text class="m" x="477.0" y="398.5" text-anchor="middle">post-check: UNCHANGED, CHANGED-STILL-PASS, CHANGED-WARN or CHANGED-FAIL</text>
+<rect class="out" x="12" y="446" width="930" height="48" rx="6"/>
+<text class="t" x="477.0" y="474.5" text-anchor="middle">Text report from format_text(), or JSON from to_dict(), --json and --out</text>
+<path class="edge" d="M84.5,94.0 L84.5,138.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M241.5,94.0 L241.5,138.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M555.5,94.0 L555.5,138.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M712.5,94.0 L712.5,138.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M869.5,94.0 L869.5,138.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M84.5,200.0 L84.5,248.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M241.5,200.0 L241.5,248.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M398.5,94.0 L398.5,248.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M555.5,200.0 L555.5,278.0 L473.0,278.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M241.5,306.0 L241.5,354.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M712.5,200.0 L712.5,354.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M869.5,200.0 L869.5,354.0" marker-end="url(#arrow)"/>
+<path class="edge" d="M477.0,416.0 L477.0,444.0" marker-end="url(#arrow)"/>
+<text class="h" x="12" y="24">Inputs</text>
+<text class="h" x="12" y="130">Modules of veneta_qpu_preflight</text>
+<text class="h" x="12" y="346">Outputs</text>
+</svg>

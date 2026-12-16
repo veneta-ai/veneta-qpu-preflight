@@ -1,0 +1,32 @@
+name: Publish to PyPI
+
+# Uploads the files attached to a GitHub release, unchanged, to PyPI.
+# PyPI trusts this workflow (trusted publishing): no token is stored anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose attached wheel and sdist are uploaded"
+        required: true
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download the release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir dist
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D dist -p '*.whl' -p '*.tar.gz'
+          ls -l dist
+          sha256sum dist/*
+      - name: Upload to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1

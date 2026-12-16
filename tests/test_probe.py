@@ -158,7 +158,7 @@ class ExactValues(unittest.TestCase):
             self.assertEqual(d_rzz.angles, d_cz.angles)
             self.assertEqual(set(cz[0].count_ops()), {"sx", "rz", "cz", "measure"})
             self.assertEqual(cz[0].count_ops()["cz"], 2 * len(cut))
-            for a, b in zip(rzz, cz):
+            for a, b in zip(rzz, cz, strict=True):
                 pa = Statevector(a.remove_final_measurements(inplace=False)).probabilities()
                 pb = Statevector(b.remove_final_measurements(inplace=False)).probabilities()
                 self.assertLess(float(np.abs(pa - pb).max()), 1e-10, name)

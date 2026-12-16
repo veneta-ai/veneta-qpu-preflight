@@ -1,0 +1,28 @@
+name: Bug report
+description: Something does not work as the README says.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please use synthetic values only. Do not paste API tokens, account or instance
+        identifiers, job identifiers, or calibration files of real devices.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or code you ran, what you expected, and what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Smallest example that shows it
+      render: python
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Output of `python -c "import veneta_qpu_preflight, qiskit, sys; print(veneta_qpu_preflight.__version__, qiskit.__version__, sys.version)"`
+    validations:
+      required: true

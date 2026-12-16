@@ -33,7 +33,7 @@ from __future__ import annotations
 import datetime as _dt
 import math
 from dataclasses import asdict, dataclass, field, replace
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, cast
 
 import numpy as np
 
@@ -599,14 +599,15 @@ class ProbeResult:
         if self.pooled_slope < self.thresholds.pooled_slope_pass:
             out.append("pooled slope %.3f is below its pass line %g" % (self.pooled_slope, self.thresholds.pooled_slope_pass))
         if self.expired:
-            out.append("probe older than %g h (%.1f h)" % (self.thresholds.max_age_hours, self.age_hours))
+            out.append("probe older than %g h (%.1f h)" % (cast(float, self.thresholds.max_age_hours), cast(float, self.age_hours)))
         if self.future_dated:
             out.append(self._future_reason())
         return out
 
     def _future_reason(self) -> str:
         return "probe dated %s, %s after the time of the check (%s); check the clock or the time given" % (
-            self.measured_at.isoformat(), describe_hours(-self.age_hours), self.checked_at.isoformat())
+            cast(_dt.datetime, self.measured_at).isoformat(), describe_hours(-cast(float, self.age_hours)),
+            cast(_dt.datetime, self.checked_at).isoformat())
 
     @property
     def passed(self) -> bool:
@@ -663,7 +664,7 @@ class ProbeResult:
             limit = "off" if self.thresholds.max_age_hours is None else "%g h" % self.thresholds.max_age_hours
             lines.append("      ran at %s | age %s (limit %s)" % (self.measured_at.isoformat(), age, limit))
         if self.expired:
-            lines.append("      WARN: probe older than %g h" % self.thresholds.max_age_hours)
+            lines.append("      WARN: probe older than %g h" % cast(float, self.thresholds.max_age_hours))
         if self.future_dated:
             lines.append("      WARN: " + self._future_reason())
         for label, rows in (("FAULT", self.faults), ("NOT JUDGED", self.not_judged)):
@@ -673,7 +674,7 @@ class ProbeResult:
                 else:
                     lines.append(
                         "      %s: coupler (%d, %d): slope %.3f +/- %.3f"
-                        % (label, r.coupler[0], r.coupler[1], r.slope, r.standard_error)
+                        % (label, r.coupler[0], r.coupler[1], r.slope, cast(float, r.standard_error))
                     )
         return "\n".join(lines)
 

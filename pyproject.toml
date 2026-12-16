@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veneta-qpu-preflight"
-version = "0.3.0"
+version = "0.3.1"
 description = "Pre-flight checks before a QPU job: the plan against the reported calibration, a depth-one live probe of the couplers, and checks for jobs that wait in a long queue."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -21,7 +21,12 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: Physics",
+    "Typing :: Typed",
 ]
 # Minimum versions. The package reads circuits and backends through the public
 # Qiskit SDK 2.x interfaces (QuantumCircuit.data, QuantumCircuit.find_bit,
@@ -32,18 +37,52 @@ dependencies = ["qiskit>=2.0,<3", "numpy"]
 # Only needed to obtain a backend object from IBM Quantum; this package itself
 # never opens a connection.
 ibm = ["qiskit-ibm-runtime>=0.37"]
-test = ["pytest>=7"]
+test = ["pytest>=7", "pytest-cov>=5"]
+# Lint and type check, as the CI runs them.
+dev = ["veneta-qpu-preflight[ibm,test]", "ruff==0.8.6", "mypy==1.14.1", "qiskit-aer"]
 
 [project.scripts]
 veneta-qpu-preflight = "veneta_qpu_preflight.cli:main"
 
 
 [project.urls]
+Homepage = "https://veneta.ai"
 Repository = "https://github.com/veneta-ai/veneta-qpu-preflight"
+Documentation = "https://github.com/veneta-ai/veneta-qpu-preflight#readme"
+Changelog = "https://github.com/veneta-ai/veneta-qpu-preflight/blob/main/CHANGELOG.md"
+Issues = "https://github.com/veneta-ai/veneta-qpu-preflight/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+veneta_qpu_preflight = ["py.typed"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 150
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+
+[tool.mypy]
+files = ["src/veneta_qpu_preflight"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+
+[[tool.mypy.overrides]]
+module = ["qiskit", "qiskit.*", "qiskit_ibm_runtime.*", "qiskit_aer.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["veneta_qpu_preflight"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true

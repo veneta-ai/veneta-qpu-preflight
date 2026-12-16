@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: mypy
+
+  test:
+    name: Tests (Python ${{ matrix.python }}, Qiskit ${{ matrix.qiskit }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.10", "3.11", "3.12", "3.13"]
+        qiskit: ["latest"]
+        include:
+          # the oldest versions the package declares
+          - os: ubuntu-latest
+            python: "3.10"
+            qiskit: "minimum"
+          - os: macos-latest
+            python: "3.12"
+            qiskit: "latest"
+          - os: windows-latest
+            python: "3.12"
+            qiskit: "latest"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          if [ "${{ matrix.qiskit }}" = "minimum" ]; then
+            python -m pip install -e ".[test]" "qiskit==2.0.*"
+          else
+            # with the IBM Runtime and Aer, so the local-mode tests of run_gated run too
+            python -m pip install -e ".[ibm,test]" qiskit-aer
+          fi
+          python -m pip list | grep -i -E "qiskit|numpy"
+      - name: Test
+        run: python -m pytest -q --cov --cov-report=term --cov-report=xml
+      - name: Command line
+        run: python -m veneta_qpu_preflight --help
+
+  build:
+    name: Build and check the distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install build twine
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Install the wheel in a clean environment
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          /tmp/clean/bin/python -c "import veneta_qpu_preflight as v; print(v.__version__)"
+          /tmp/clean/bin/veneta-qpu-preflight --help > /dev/null

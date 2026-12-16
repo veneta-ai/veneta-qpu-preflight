@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.1 (2026-12-17)
+
+Quality release; no change to any check, threshold or verdict.
+
+- Continuous integration on every change: tests on Python 3.10 to 3.13 with
+  the current Qiskit SDK, qiskit-ibm-runtime and qiskit-aer, on Linux, macOS
+  and Windows, and on Python 3.10 with Qiskit 2.0; lint (ruff), type check
+  (mypy), coverage of at least 90 %, and a build checked with
+  `twine check --strict` and installed in a clean environment.
+- The package is typed (`py.typed`, PEP 561) and passes mypy. Type narrowing
+  was added where a value is known not to be `None`; nothing changes at run
+  time.
+- Project links on PyPI (home page, documentation, changelog, issues),
+  Python version classifiers, `CITATION.cff`, `SECURITY.md`, issue and pull
+  request templates.
+- Releases are published to PyPI from GitHub by trusted publishing.
+
 ## 0.3.0 (2026-12-16)
 
 Probe, then run, in one session.

@@ -147,7 +147,9 @@ class Embedded(unittest.TestCase):
         bare = embed_probe(self.user, n_circuits=3)
         self.assertTrue(hasattr(bare.pubs[0], "find_bit"))       # a bare circuit: the job's default shots apply
         self.assertIsNone(bare.probe_shots)
-        import json, os, tempfile
+        import json
+        import os
+        import tempfile
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "plan.json")
             with open(path, "w", encoding="utf-8") as handle:

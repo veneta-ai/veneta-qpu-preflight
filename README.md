@@ -4,6 +4,12 @@
 
 # veneta-qpu-preflight
 
+[![CI](https://github.com/veneta-ai/veneta-qpu-preflight/actions/workflows/ci.yml/badge.svg)](https://github.com/veneta-ai/veneta-qpu-preflight/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/veneta-qpu-preflight)](https://pypi.org/project/veneta-qpu-preflight/)
+[![Python](https://img.shields.io/pypi/pyversions/veneta-qpu-preflight)](https://pypi.org/project/veneta-qpu-preflight/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/veneta-ai/veneta-qpu-preflight/blob/main/LICENSE)
+[![Typed](https://img.shields.io/badge/typing-typed-blue)](https://peps.python.org/pep-0561/)
+
 A check to run before sending circuits to an IBM quantum processor. Given the
 calibration the processor reports and the qubits and couplers a job will use,
 it says PASS, WARN or FAIL for each part of the job and for the whole plan,
@@ -782,13 +788,34 @@ Limits:
 - Only the listed single-qubit gates are checked.
 - A coupler is treated as undirected; where a source lists both directions,
   the larger error is used.
-- The test suite of this release passed with Qiskit SDK 2.5.2, 2.6.2 and
-  2.6.3, each on Python 3.12. Other 2.x releases are expected to work and
-  were not run.
+- Every change is tested by the CI on Python 3.10 to 3.13 with the current
+  Qiskit SDK, qiskit-ibm-runtime and qiskit-aer (the local-mode tests of
+  `run_gated` included), on Linux, macOS and Windows, and on Python 3.10
+  with the oldest Qiskit the package declares (2.0). The package is
+  type-checked with mypy and its tests cover over 90 % of its lines.
+
+## Development
+
+```bash
+git clone https://github.com/veneta-ai/veneta-qpu-preflight.git
+cd veneta-qpu-preflight
+python -m pip install -e ".[dev]"
+python -m pytest --cov        # tests; no network, no account
+ruff check src tests          # lint
+mypy                          # type check
+```
+
+See `CONTRIBUTING.md` for what a pull request needs.
+
+## Citing
+
+If you use the package in published work, please cite it. GitHub's
+"Cite this repository" button gives the reference from `CITATION.cff`.
 
 ## Support
 
-Best effort, kept compatible with current Qiskit releases.
+Questions and problems: GitHub issues. Security problems: see `SECURITY.md`.
+Kept compatible with current Qiskit releases.
 
 ## License
 

@@ -2,8 +2,10 @@
 
 Issues and pull requests are welcome.
 
-- Run the tests before opening a pull request. They need no network:
-  `python -m pytest`, or `python -m unittest discover -s tests -t .`
+- Install with `python -m pip install -e ".[dev]"`. Before opening a pull
+  request run `python -m pytest --cov`, `ruff check src tests` and `mypy`;
+  the CI runs the same and needs them to pass. The tests need no network and
+  no account.
 - Tests and examples use synthetic values only. Do not add calibration files
   of real devices, job identifiers or account details to the repository or to
   an issue.

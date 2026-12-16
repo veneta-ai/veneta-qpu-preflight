@@ -27,7 +27,7 @@ import datetime as _dt
 import math
 import statistics
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple, cast
 
 from .calibration import Calibration, Coupler, describe_hours, hours_after, parse_time
 from .plan import Part
@@ -98,7 +98,7 @@ class EntryAge:
     def subject(self) -> str:
         if self.coupler is not None:
             return "coupler (%d, %d)" % self.coupler
-        return "qubit %d" % self.qubit
+        return "qubit %d" % cast(int, self.qubit)
 
     def describe(self) -> str:
         return "%s of %s dated %s, %.1f h old" % (self.entry, self.subject(), _show_date(self.date), self.age_hours)
@@ -390,7 +390,7 @@ def _check_part(
             findings.append(
                 Finding(
                     WARN,
-                    "%s gate length %.0f ns (median of this part %.0f ns)" % (gate_length_gate, lengths[key], median),
+                    "%s gate length %.0f ns (median of this part %.0f ns)" % (gate_length_gate, lengths[key], cast(float, median)),
                     coupler=key,
                 )
             )
@@ -431,9 +431,9 @@ def _check_part(
             problem = _entry_problem(value, th.readout_error_fail, "readout error")
             if problem:
                 findings.append(Finding(FAIL, problem, qubit=q))
-            elif value >= th.readout_error_warn:
+            elif cast(float, value) >= th.readout_error_warn:
                 findings.append(
-                    Finding(WARN, "readout error %.4g (warning level %g)" % (value, th.readout_error_warn), qubit=q)
+                    Finding(WARN, "readout error %.4g (warning level %g)" % (cast(float, value), th.readout_error_warn), qubit=q)
                 )
         for g in gates_1q:
             problem = _entry_problem(
@@ -535,7 +535,7 @@ def _entry_future_findings(
     for entry, coupler, qubit, date in used:
         if date is None or hours_after(date, checked_at) <= limit:
             continue
-        if file_ahead and date <= cal.last_update:
+        if file_ahead and date <= cast(_dt.datetime, cal.last_update):
             continue
         out.append(Finding(WARN, _future_reason(entry, date, checked_at), coupler=coupler, qubit=qubit))
     return out
@@ -643,7 +643,7 @@ def check_plan(
                 )
             )
     if _file_is_ahead(calibration, th, checked_at):
-        cal_findings.append(Finding(WARN, _future_reason("the calibration is", calibration.last_update, checked_at)))
+        cal_findings.append(Finding(WARN, _future_reason("the calibration is", cast(_dt.datetime, calibration.last_update), checked_at)))
     queue: Optional[QueueCheck] = None
     if pending_jobs is not None:
         queue = queue_warning(

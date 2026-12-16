@@ -44,9 +44,9 @@ except ImportError:  # pragma: no cover
     HAVE_QISKIT = False
 
 try:
+    import qiskit_aer  # noqa: F401  (without it local mode falls back to a simulator of at most 24 qubits)
     from qiskit import transpile
     from qiskit_ibm_runtime.fake_provider import FakeFez
-    import qiskit_aer  # noqa: F401  (without it local mode falls back to a simulator of at most 24 qubits)
 
     HAVE_LOCAL_MODE = True
 except ImportError:  # pragma: no cover

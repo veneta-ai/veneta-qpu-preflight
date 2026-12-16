@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "veneta-qpu-preflight"
+abstract: >-
+  Pre-flight checks before a QPU job: the plan against the reported calibration,
+  a depth-one live probe of the couplers, and checks for jobs that wait in a long queue.
+type: software
+authors:
+  - name: "VENETA Inc."
+    website: "https://veneta.ai"
+version: 0.3.1
+date-released: 2026-12-17
+license: Apache-2.0
+repository-code: "https://github.com/veneta-ai/veneta-qpu-preflight"
+url: "https://pypi.org/project/veneta-qpu-preflight/"
+keywords:
+  - qiskit
+  - quantum computing
+  - calibration
+  - pre-flight

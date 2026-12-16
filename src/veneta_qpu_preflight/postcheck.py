@@ -33,7 +33,7 @@ import json
 import math
 import os
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union, cast
 
 from .calibration import Calibration, Coupler, coupler_key, parse_time
 from .check import FAIL, PASS, WARN, PlanResult, check_plan
@@ -167,7 +167,7 @@ class Change:
     def subject(self) -> str:
         if self.coupler is not None:
             return "coupler (%d, %d)" % self.coupler
-        return "qubit %d" % self.qubit
+        return "qubit %d" % cast(int, self.qubit)
 
     def to_dict(self) -> Dict[str, Any]:
         out: Dict[str, Any] = {
@@ -320,15 +320,15 @@ def post_check(
     new_entries = _entries(after, *args)
     changes: List[Change] = []
     redated = 0
-    for key in sorted(set(old_entries) | set(new_entries), key=lambda k: (k[0], k[1], k[2])):
-        old_value, old_date = old_entries.get(key, (None, None))
-        new_value, new_date = new_entries.get(key, (None, None))
-        present_both = key in old_entries and key in new_entries
+    for entry_key in sorted(set(old_entries) | set(new_entries), key=lambda k: (k[0], k[1], k[2])):
+        old_value, old_date = old_entries.get(entry_key, (None, None))
+        new_value, new_date = new_entries.get(entry_key, (None, None))
+        present_both = entry_key in old_entries and entry_key in new_entries
         if present_both and _same(old_value, new_value):
             if old_date != new_date:
                 redated += 1
             continue
-        kind, subject, entry = key
+        kind, subject, entry = entry_key
         changes.append(
             Change(
                 entry=entry,
@@ -340,7 +340,7 @@ def post_check(
                 qubit=subject if kind == "qubit" else None,
             )
         )
-    common = dict(
+    common: Dict[str, Any] = dict(
         thresholds=thresholds,
         two_qubit_gates=two_qubit_gates,
         single_qubit_gates=single_qubit_gates,
@@ -421,7 +421,7 @@ def _find_spans(obj: Any) -> Any:
         if execution is not None:
             return _find_spans(execution)
         return None
-    if hasattr(obj, "metadata") and not callable(getattr(obj, "metadata")):
+    if hasattr(obj, "metadata") and not callable(obj.metadata):
         return _find_spans(obj.metadata)
     return None
 
@@ -522,6 +522,6 @@ def execution_window(source: Any, *, pubs: Optional[Iterable[int]] = None, use_r
         found = _find_spans(source)
         label = "metrics" if "timestamps" in source or "usage" in source else "result metadata"
         return window_from_spans(found, pubs=pubs, source=label)
-    if hasattr(source, "metadata") and not callable(getattr(source, "metadata")):
+    if hasattr(source, "metadata") and not callable(source.metadata):
         return window_from_spans(_find_spans(source), pubs=pubs, source="result metadata")
     return window_from_spans(source, pubs=pubs, source="given")

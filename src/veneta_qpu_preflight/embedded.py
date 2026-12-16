@@ -62,7 +62,7 @@ def _couplers_of(plan: Any, circuits: Sequence[Any]) -> List[Coupler]:
     if plan is None:
         from .circuits import part_from_circuit
 
-        found = set()
+        found: set = set()
         for circuit in circuits:
             found.update(part_from_circuit(circuit).couplers)
         return sorted(found)

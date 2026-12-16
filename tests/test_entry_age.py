@@ -13,7 +13,15 @@ import tempfile
 import unittest
 
 from veneta_qpu_preflight import (
-    CONTROL, FAIL, PASS, WARN, Calibration, Thresholds, check_plan, check_properties, parts_from_plan,
+    CONTROL,
+    FAIL,
+    PASS,
+    WARN,
+    Calibration,
+    Thresholds,
+    check_plan,
+    check_properties,
+    parts_from_plan,
 )
 from veneta_qpu_preflight.cli import main
 

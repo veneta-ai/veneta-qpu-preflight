@@ -8,7 +8,7 @@ qubit is the index of the physical qubit it runs on.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 from .calibration import Calibration
 from .check import PlanResult, check_plan

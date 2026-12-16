@@ -16,7 +16,15 @@ import unittest
 import numpy as np
 
 from veneta_qpu_preflight import (
-    FAIL, PASS, WARN, ProbeThresholds, Thresholds, build_probe_circuits, check_properties, post_check, read_probe,
+    FAIL,
+    PASS,
+    WARN,
+    ProbeThresholds,
+    Thresholds,
+    build_probe_circuits,
+    check_properties,
+    post_check,
+    read_probe,
 )
 from veneta_qpu_preflight.cli import main
 

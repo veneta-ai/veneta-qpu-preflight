@@ -462,7 +462,7 @@ def run_gated(
         two_qubit_gate=_probe_gate(backend, po.two_qubit_gate),
     )
     exact_correlators(description, max_cone_qubits=po.max_cone_qubits)  # refuse here, before any submission
-    check_args = dict(
+    check_args: Dict[str, Any] = dict(
         thresholds=thresholds,
         two_qubit_gates=two_qubit_gates,
         single_qubit_gates=single_qubit_gates,
@@ -529,7 +529,7 @@ def run_gated(
             if window is None and require_execution_spans:
                 return stop(PROBE_UNREADABLE, "the probe result carries no execution spans")
             ran_at = None if window is None else window.start
-            read = dict(thresholds=po.thresholds, max_cone_qubits=po.max_cone_qubits, measured_at=ran_at,
+            read: Dict[str, Any] = dict(thresholds=po.thresholds, max_cone_qubits=po.max_cone_qubits, measured_at=ran_at,
                         now=times["probe_done"])
             record.probe = read_probe(description, result, couplers=gated, **read)
             for part in parts:
@@ -554,6 +554,7 @@ def run_gated(
             return stop(PROBE_FAILED, reason)
         if props_probe is None:
             return stop(CALIBRATION_CHANGED, "the calibration in force at the probe could not be read: %s" % source_probe)
+        assert cal_probe is not None                                 # read from props_probe above
 
         # (e) the calibration again, unchanged since the probe, then the main PUBs
         times["recheck"] = now()

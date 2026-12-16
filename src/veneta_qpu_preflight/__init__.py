@@ -69,7 +69,7 @@ from .thresholds import (
     Thresholds,
 )
 
-__version__ = "0.3.0.dev0"
+__version__ = "0.3.0"
 
 __all__ = [
     "CALIBRATION_CHANGED",

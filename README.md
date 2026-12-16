@@ -1,4 +1,4 @@
-<a href="https://veneta.ai"><img src="docs/veneta-logo-site-v3.png" alt="VENETA · https://veneta.ai" height="107" align="right"></a>
+<a href="https://veneta.ai"><img src="https://raw.githubusercontent.com/veneta-ai/veneta-qpu-preflight/main/docs/veneta-logo-site-v3.png" alt="VENETA · https://veneta.ai" height="107" align="right"></a>
 <br>
 <br>
 
@@ -93,7 +93,7 @@ The check, the probe and the post-check each give their own verdict. They
 share the plan extraction and the calibration reader. The package builds
 circuits and reads results; it submits nothing and opens no connection of
 its own. A static version of this diagram is in
-[`docs/architecture.svg`](docs/architecture.svg).
+[`docs/architecture.svg`](https://github.com/veneta-ai/veneta-qpu-preflight/blob/main/docs/architecture.svg).
 
 ## How it works
 
@@ -159,17 +159,24 @@ plan.
 
 ## Quick start
 
-### Install from source
+### Install
+
+```
+python -m pip install veneta-qpu-preflight
+```
+
+Requires Python 3.10 or later and Qiskit SDK 2.0 or later. `qiskit-ibm-runtime`
+is optional (`python -m pip install "veneta-qpu-preflight[ibm]"`); it is only
+needed to obtain a backend object, and this package opens no connection of its
+own.
+
+From source:
 
 ```
 git clone https://github.com/veneta-ai/veneta-qpu-preflight.git
 cd veneta-qpu-preflight
 python -m pip install .
 ```
-
-Requires Python 3.10 or later and Qiskit SDK 2.0 or later. `qiskit-ibm-runtime`
-is optional (`python -m pip install ".[ibm]"`); it is only needed to obtain a
-backend object, and this package opens no connection of its own.
 
 ### Check a transpiled circuit from Python
 
@@ -198,7 +205,7 @@ Save the properties and describe the plan as JSON (see "Usage 1" below), then:
 veneta-qpu-preflight properties.json plan.json
 ```
 
-The folder [`docs/examples`](docs/examples) holds synthetic files to try
+The folder [`docs/examples`](https://github.com/veneta-ai/veneta-qpu-preflight/tree/main/docs/examples) holds synthetic files to try
 this. Every value in them is invented, and they are dated 2030-01-01, so pass
 `--now` to take the ages at a moment after that date. From that folder:
 
@@ -302,7 +309,7 @@ veneta-qpu-preflight properties.json plan.json --out result.json
 ```
 
 The output for these files, with invented values (they are in
-[`docs/examples`](docs/examples)), is shown under "Quick start".
+[`docs/examples`](https://github.com/veneta-ai/veneta-qpu-preflight/tree/main/docs/examples)), is shown under "Quick start".
 
 Exit status: 0 for PASS or WARN, 2 for FAIL, 1 when the input cannot be read.
 `veneta-qpu-preflight --help` lists one option per threshold. The same check

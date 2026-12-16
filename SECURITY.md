@@ -5,7 +5,6 @@
 Please do not open a public issue for a security problem. Use GitHub's
 private vulnerability reporting for this repository
 ("Security" tab → "Report a vulnerability"), or write to contact@veneta.ai.
-We reply within five working days.
 
 ## What to keep out of reports and issues
 

@@ -22,6 +22,16 @@ there are four more tools (see "When the queue is long"). Apart from
 `run_gated` (see "Probe and run in one session"), which submits through your
 own backend object and account, the package submits nothing.
 
+## Install
+
+```
+python -m pip install veneta-qpu-preflight
+```
+
+From [PyPI](https://pypi.org/project/veneta-qpu-preflight/). Python 3.10 or later and Qiskit SDK 2.0 or later. To obtain a
+backend object from your IBM account, add the optional extra: `python -m pip install "veneta-qpu-preflight[ibm]"`. First
+steps are under [Quick start](#quick-start); how the parts fit together is under [Architecture](#architecture).
+
 ## Why use it
 
 A transpiled circuit runs on specific physical qubits and couplers, and the
